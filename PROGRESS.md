@@ -25,9 +25,9 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - [x] M1: `reach_re`
 - [x] M2: `Separators` interface and `reachability_decidable_of`
 - [x] M3: audit the pinned Mathlib (docs/M3-mathlib-audit.md), and refine `Separators` into `Checker` (M3) + `Theorem33` (M4)
-- [ ] M3: decide between Mathlib's `presburger` syntax (check that `ModelTheory/Encoding` gives `Primcodable` for formulas) and our own Presburger syntax with a semantics bridge to Mathlib
-- [ ] M3: choose the algorithm (Cooper quantifier elimination or automata). One high-effort Astra call to re-plan with the audit in hand
-- [ ] M3: `Checker.represent` from `IsSemilinearSet.definable`, plus the syntactic construction of the four separator sentences
+- [ ] M3.1 (glue; Astra's draft of `BvasReach/Checker.lean` is on branch `m3-checker`, so compile and fix it in CI): a Primcodable code type for semilinear subsets of ℕ^d (lists of linear sets), `denote`, `Checker.represent` from Mathlib's `IsSemilinearSet`, and `checkerOfOps : SemilinearOps → Checker`. `SemilinearOps` is the minimal interface of computable semilinear operations, as hypotheses.
+- [ ] M3.2 (engine): implement `SemilinearOps`, the decision procedure. Choose between Cooper quantifier elimination, automata, and direct semilinear algorithms once M3.1 fixes the interface.
+- [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
 ## Astra calls
@@ -39,3 +39,5 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 | 2026-11-27 | medium | Quick review of open-math-agents PR #11013 (unrelated to BVAS) | ~5,753 |
 | 2026-11-27 | high | Full M1 Lean draft (BvasReach/RE.lean, 733 lines) | ~87,905 |
 | 2026-11-27 | high | M3 design: semilinear / Presburger checker, saved as docs/M3-design.md | ~20,692 |
+| 2026-11-27 | high | M3.1 Lean draft (BvasReach/Checker.lean, on branch m3-checker, not yet compiled) | ~81,959 |
+| 2026-11-27 | high | M4 plan from the full paper text, saved as docs/M4-plan.md | ~120,630 |
