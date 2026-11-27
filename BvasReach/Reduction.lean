@@ -31,12 +31,16 @@ structure Separators where
 /-- A predicate with computably checkable certificates is r.e. -/
 theorem re_of_exists_check {q : Input → Prop} (f : Input → ℕ → Bool) (hf : Computable₂ f)
     (h : ∀ a, q a ↔ ∃ c, f a c = true) : REPred q := by
-  have hpr : Partrec fun a => Nat.rfind fun c => (f a c : Part Bool) :=
-    Partrec.rfind hf.partrec₂
+  have hpr := Partrec.rfind hf.partrec₂
   refine (Partrec.dom_re hpr).of_eq fun a => ?_
-  rw [h a, Nat.rfind_dom]
-  simp only [Part.coe_some, Part.mem_some_iff, Part.some_dom, implies_true, and_true]
-  exact ⟨fun ⟨c, hc⟩ => ⟨c, hc.symm⟩, fun ⟨c, hc⟩ => ⟨c, hc.symm⟩⟩
+  rw [h a]
+  constructor
+  · intro hd
+    have hs := Nat.rfind_spec (Part.get_mem hd)
+    exact ⟨_, by simpa [eq_comm] using hs⟩
+  · rintro ⟨c, hc⟩
+    obtain ⟨n, hn, -⟩ := Nat.rfind_min' (p := f a) hc
+    exact Part.dom_iff_mem.2 ⟨n, hn⟩
 
 /-- Non-reachability is r.e., given separators. -/
 theorem not_reach_re (S : Separators) : REPred fun p => ¬ Reach p :=
