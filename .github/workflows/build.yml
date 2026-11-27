@@ -1,0 +1,31 @@
+# Builds the project on a GitHub-hosted runner (free for public repos). The statement imports all of
+# Mathlib, which is too heavy for the development machine, so all compilation happens here.
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: true
+      - name: Axiom audit
+        run: lake env lean scripts/Audit.lean 2>&1 | tee audit.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '### Axiom audit'; echo '```'; cat audit.txt 2>/dev/null || echo '(no audit output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,16 @@
+name = "bvas_reachability"
+defaultTargets = ["BvasReach"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# The formal statement lives in Google DeepMind's formal-conjectures, pinned to the commit that
+# lefttosolve.com / open-math-agents checks against (data/catalog.json, meta.upstreamCommit).
+[[require]]
+name = "formal_conjectures"
+git = "https://github.com/google-deepmind/formal-conjectures"
+rev = "9097e2f90e66d2f6244209cb1c07f7120d17ec53"
+
+[[lean_lib]]
+name = "BvasReach"
