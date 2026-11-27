@@ -21,8 +21,4 @@ abbrev Input := Σ d : ℕ, Bvas d × (Fin d → ℤ)
 /-- The predicate whose computability is the goal. -/
 def Reach (p : Input) : Prop := p.2.1.Reachable p.2.2
 
-/-- **M1.** Reachability is recursively enumerable: enumerate derivation trees. -/
-theorem reach_re : REPred Reach := by
-  sorry
-
 end BvasReach

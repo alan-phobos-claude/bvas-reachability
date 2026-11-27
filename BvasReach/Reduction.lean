@@ -1,4 +1,4 @@
-import BvasReach.Basic
+import BvasReach.RE
 
 /-!
 # M2: the top-level reduction
