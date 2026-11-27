@@ -30,6 +30,10 @@ abbrev Code := List LinearCode
 def vecOfListN (d : ℕ) (l : List ℕ) : Fin d → ℕ :=
   fun i => l.getD i 0
 
+theorem vecOfListN_nil (d : ℕ) : vecOfListN d [] = 0 := by
+  funext i
+  simp [vecOfListN]
+
 theorem vecOfListN_ofFn {d : ℕ} (v : Fin d → ℕ) :
     vecOfListN d (List.ofFn v) = v := by
   funext i
@@ -132,7 +136,7 @@ theorem denote_zeroCode (d : ℕ) :
     denote d zeroCode = ({0} : Set (Fin d → ℕ)) := by
   -- CHECK: simplification of the empty additive closure and its translated set.
   ext w
-  simp [denote, zeroCode, linearDenote, periods, vecOfListN]
+  simp [denote, zeroCode, linearDenote, periods, vecOfListN_nil]
 
 end SemilinearCode
 
@@ -329,7 +333,7 @@ theorem targetTest_true (d : ℕ) (c : Code) (r : List ℤ) :
     targetTest O (d, c) r = true ↔
       ∀ w ∈ denote d c, toZ w ≠ vecOfList d r := by
   classical
-  simp only [targetTest, Bool.or_eq_true, bool_not_true_iff,
+  simp only [targetTest, Bool.or_eq_true, Bool.not_eq_true', Bool.eq_false_iff, ne_eq,
     O.incl_spec, denote_nil]
   constructor
   · rintro (hempty | hnot) w hw heq
@@ -359,7 +363,7 @@ theorem allBelow_true (f : ℕ → Bool) (n : ℕ) :
   | zero =>
     simp [allBelow]
   | succ n ih =>
-    change (allBelow f n && f n = true) ↔ ∀ k < n + 1, f k = true
+    show (allBelow f n && f n) = true ↔ ∀ k < n + 1, f k = true
     rw [Bool.and_eq_true, ih]
     constructor
     · rintro ⟨h, hn⟩ k hk
