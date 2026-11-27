@@ -3,3 +3,5 @@ import BvasReach
 #print axioms BvasReach.reach_re
 #print axioms BvasReach.not_reach_re
 #print axioms BvasReach.reachability_decidable_of
+#print axioms BvasReach.mem_of_reachable
+#print axioms BvasReach.reachability_decidable_of_checker
