@@ -89,9 +89,10 @@ noncomputable def separators_of_checker (C : Checker) (h : Theorem33) : Separato
     computable := by
       have hd : Computable₂ fun (_ : Input) (n : ℕ) => Encodable.decode (α := C.Code) n :=
         Computable.decode.comp₂ Primrec₂.right.to_comp
-      exact (Computable.option_casesOn hd (Computable.const false)
+      refine Computable.of_eq (Computable.option_casesOn hd (Computable.const false)
         (C.computable.comp₂ (Computable.fst.comp₂ Primrec₂.left.to_comp)
-          Primrec₂.right.to_comp)).of_eq fun p n => by cases Encodable.decode (α := C.Code) n <;> rfl
+          Primrec₂.right.to_comp)) fun x => ?_
+      cases Encodable.decode (α := C.Code) x.2 <;> rfl
     sound := by
       intro p n hn hreach
       cases hdec : Encodable.decode (α := C.Code) n with
