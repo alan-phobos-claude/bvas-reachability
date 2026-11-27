@@ -512,6 +512,12 @@ theorem check_spec (p : Input) (c : Code) :
 
 end CheckerConstruction
 
+open BranchingVAS in
+/-- **The formal-conjectures target from M3.2 (`SemilinearOps`) and M4 (`Theorem33`).** -/
+theorem reachability_decidable_of_ops (O : SemilinearOps) (h : Theorem33) :
+    ComputablePred fun p : Σ d : ℕ, Bvas d × (Fin d → ℤ) => p.2.1.Reachable p.2.2 :=
+  reachability_decidable_of_checker (CheckerConstruction.checkerOfOps O) h
+
 /-- M3.1: the three computable semilinear operations yield a `Checker`. -/
 def checkerOfOps (O : SemilinearOps) : Checker where
   Code := SemilinearCode.Code

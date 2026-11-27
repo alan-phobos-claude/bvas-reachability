@@ -5,3 +5,5 @@ import BvasReach
 #print axioms BvasReach.reachability_decidable_of
 #print axioms BvasReach.mem_of_reachable
 #print axioms BvasReach.reachability_decidable_of_checker
+#print axioms BvasReach.SemilinearCode.represent
+#print axioms BvasReach.reachability_decidable_of_ops
