@@ -21,8 +21,8 @@ BVAS model branching computations in program and protocol verification (recursiv
 | Milestone | Content | Status |
 |---|---|---|
 | **M0** | Lean project pinned to formal-conjectures `9097e2f` (Lean v4.33.1), with CI on GitHub-hosted runners | **done** |
-| **M1** | `reach_re : REPred Reach`, reachability is r.e. (enumerate derivation trees) | open |
-| **M2** | Conditional reduction: a computable invariant checker plus Theorem 3.3 gives `reachability_decidable` | open |
+| **M1** | `reach_re : REPred Reach`, reachability is r.e. (enumerate derivation trees) | **done** |
+| **M2** | Conditional reduction: `reachability_decidable_of (S : Separators)` proves the target from any computable, sound and complete non-reachability checker | **done** |
 | **M3** | Semilinear / Presburger library: semilinear sets, effective Boolean closure (Ginsburg–Spanier), a computable inclusion check | open |
 | **M4** | The paper's core (§§2–7): well-quasi-orders and Dickson's lemma, linearisations and asymptotic definability, safe linearisation (WSVAS amalgamation), face-stripping, the well-founded induction on safety witnesses | open |
 
