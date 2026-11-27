@@ -441,12 +441,18 @@ private theorem parts_spec (z : ℤ) :
   | ofNat n =>
       have hm : (2 * n) % 2 = 0 := by omega
       have hd : (2 * n) / 2 = n := by omega
-      simp only [posPart, negPart, encode_int_ofNat, hm, hd, ↓reduceIte, Int.ofNat_eq_coe]
+      unfold posPart negPart
+      rw [encode_int_ofNat]
+      simp only [hm, hd, ↓reduceIte]
+      rw [Int.ofNat_eq_coe]
       omega
   | negSucc n =>
       have hm : (2 * n + 1) % 2 ≠ 0 := by omega
       have hd : (2 * n + 1) / 2 = n := by omega
-      simp only [posPart, negPart, encode_int_negSucc, if_neg hm, hd, Int.negSucc_eq]
+      unfold posPart negPart
+      rw [encode_int_negSucc]
+      simp only [if_neg hm, hd]
+      rw [Int.negSucc_eq]
       omega
 
 private def intDiff (a b : ℕ) : ℤ :=
