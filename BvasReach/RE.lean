@@ -67,14 +67,16 @@ private theorem re_exists_bool
     REPred (fun a => ∃ n, f a n = true) := by
   -- CHECK: Partrec.rfind, Computable.partrec, and Partrec.dom_re
   -- have the interfaces used below in the inspected Mathlib source.
-  have hs : Partrec (fun a => Nat.rfind (fun n => Part.some (f a n))) :=
-    Partrec.rfind hf.partrec
-  refine hs.dom_re.of_eq ?_
-  intro a
-  simp only [Nat.rfind_dom, Part.mem_some_iff, Part.some_dom,
-    implies_true, and_true, eq_comm]
+  have hs := Partrec.rfind hf.partrec₂
+  refine (Partrec.dom_re hs).of_eq fun a => ?_
+  constructor
+  · intro hd
+    exact ⟨_, (Part.mem_some_iff.1 (Nat.rfind_spec (Part.get_mem hd))).symm⟩
+  · rintro ⟨c, hc⟩
+    obtain ⟨n, hn, -⟩ := Nat.rfind_min' (p := f a) hc
+    exact Part.dom_iff_mem.2 ⟨n, hn⟩
 
-/-! Executable definitions. -/
+/- Executable definitions. -/
 
 def normalize (d : ℕ) (v : VecCode) : VecCode :=
   (List.range d).map fun i => v.getD i 0
@@ -113,7 +115,7 @@ def accepts (q : Raw) (n : ℕ) : Bool :=
 def acceptsInput (p : Input) (n : ℕ) : Bool :=
   accepts (pack p) n
 
-/-! Correspondence between vectors and their canonical list codes. -/
+/- Correspondence between vectors and their canonical list codes. -/
 
 theorem normalize_eq_ofFn (d : ℕ) (v : VecCode) :
     normalize d v = List.ofFn (vecOfList d v) :=
@@ -182,7 +184,7 @@ theorem nonneg_iff_of_length {d : ℕ} {v : VecCode}
   rw [ofFn_vecOfList_of_length hv] at h
   exact h
 
-/-! Membership interfaces for the layer construction. -/
+/- Membership interfaces for the layer construction. -/
 
 theorem mem_unaryCandidates {q : Raw} {s : Rows} {w : VecCode} :
     w ∈ unaryCandidates q s ↔
@@ -251,7 +253,7 @@ theorem mem_layer_binary {q : Raw} {n : ℕ} {v₁ v₂ r : VecCode}
       (mem_binaryCandidates.mpr ⟨v₁, hv₁, v₂, hv₂, r, hr, rfl⟩),
       hcfg⟩
 
-/-! Soundness and completeness. -/
+/- Soundness and completeness. -/
 
 theorem layer_sound {q : Raw} {n : ℕ} {v : VecCode}
     (hv : v ∈ layer q n) :
@@ -282,14 +284,14 @@ theorem layer_sound {q : Raw} {n : ℕ} {v : VecCode}
               (nonneg_iff_of_length (length_addCode q.1 u r)).mp hcfg
           · exact vecOfList_addCode q.1 u r
         · rcases mem_binaryCandidates.mp hv with
-            ⟨u, hu, v, hv, r, hr, rfl⟩
+            ⟨u, hu, w, hw, r, hr, rfl⟩
           refine Bvas.Reachable.binary (r := vecOfList q.1 r)
-            (ih hu) (ih hv) ?_ ?_ ?_
+            (ih hu) (ih hw) ?_ ?_ ?_
           · change vecOfList q.1 r ∈ q.2.2.2.1.map (vecOfList q.1)
             exact List.mem_map.mpr ⟨r, hr, rfl⟩
           · exact
               (nonneg_iff_of_length
-                (length_addCode q.1 (addCode q.1 u v) r)).mp hcfg
+                (length_addCode q.1 (addCode q.1 u w) r)).mp hcfg
           · simp only [vecOfList_addCode]
 
 theorem layer_complete {q : Raw} {v : Fin q.1 → ℤ}
@@ -400,17 +402,14 @@ private theorem encode_int_negSucc (n : ℕ) :
   -- CHECK: the same encoding reduction as encode_int_ofNat.
   rfl
 
-private theorem primrec_int_ofNat : Primrec Int.ofNat := by
-  apply Primrec.encode_iff.mp
-  simpa only [encode_int_ofNat] using
-    (Primrec.nat_mul.comp (Primrec.const 2) Primrec.id)
+private theorem primrec_int_ofNat : Primrec Int.ofNat :=
+  Primrec.encode_iff.mp ((Primrec.nat_mul.comp (Primrec.const 2) Primrec.id).of_eq
+    fun n => (encode_int_ofNat n).symm)
 
-private theorem primrec_int_negSucc : Primrec Int.negSucc := by
-  apply Primrec.encode_iff.mp
-  simpa only [encode_int_negSucc] using
-    (Primrec.nat_add.comp
-      (Primrec.nat_mul.comp (Primrec.const 2) Primrec.id)
-      (Primrec.const 1))
+private theorem primrec_int_negSucc : Primrec Int.negSucc :=
+  Primrec.encode_iff.mp ((Primrec.nat_add.comp
+      (Primrec.nat_mul.comp (Primrec.const 2) Primrec.id) (Primrec.const 1)).of_eq
+    fun n => (encode_int_negSucc n).symm)
 
 private def posPart (z : ℤ) : ℕ :=
   if Encodable.encode z % 2 = 0 then Encodable.encode z / 2 else 0
@@ -442,12 +441,12 @@ private theorem parts_spec (z : ℤ) :
   | ofNat n =>
       have hm : (2 * n) % 2 = 0 := by omega
       have hd : (2 * n) / 2 = n := by omega
-      simp only [posPart, negPart, encode_int_ofNat, hm, hd, if_pos rfl]
+      simp only [posPart, negPart, encode_int_ofNat, hm, hd, ↓reduceIte, Int.ofNat_eq_coe]
       omega
   | negSucc n =>
       have hm : (2 * n + 1) % 2 ≠ 0 := by omega
       have hd : (2 * n + 1) / 2 = n := by omega
-      simp only [posPart, negPart, encode_int_negSucc, if_neg hm, hd]
+      simp only [posPart, negPart, encode_int_negSucc, if_neg hm, hd, Int.negSucc_eq]
       omega
 
 private def intDiff (a b : ℕ) : ℤ :=
@@ -456,7 +455,7 @@ private def intDiff (a b : ℕ) : ℤ :=
 private theorem intDiff_eq (a b : ℕ) :
     intDiff a b = (a : ℤ) - (b : ℤ) := by
   unfold intDiff
-  split <;> omega
+  split <;> simp only [Int.ofNat_eq_coe, Int.negSucc_eq] <;> omega
 
 private theorem primrec_intDiff : Primrec₂ intDiff :=
   Primrec.ite (Primrec.nat_le.comp Primrec.snd Primrec.fst)
@@ -495,14 +494,14 @@ private theorem primrec_int_nonneg :
   cases z with
   | ofNat n =>
       have hm : (2 * n) % 2 = 0 := by omega
-      have hz : (0 : ℤ) ≤ Int.ofNat n := by omega
+      have hz : (0 : ℤ) ≤ Int.ofNat n := Int.ofNat_zero_le n
       simp only [encode_int_ofNat, hm, hz, decide_true]
   | negSucc n =>
       have hm : (2 * n + 1) % 2 ≠ 0 := by omega
-      have hz : ¬ (0 : ℤ) ≤ Int.negSucc n := by omega
+      have hz : ¬ (0 : ℤ) ≤ Int.negSucc n := by rw [Int.negSucc_eq]; omega
       simp only [encode_int_negSucc, hm, hz, decide_false]
 
-/-! Small list combinators, proved from primitive recursive folds. -/
+/- Small list combinators, proved from primitive recursive folds. -/
 
 private theorem primrec_filter
     {α : Type*} [Primcodable α]
@@ -522,6 +521,7 @@ private theorem primrec_filter
     (Primrec.const ([] : List α)) hstep
   refine h.of_eq ?_
   intro l
+  dsimp only [id]
   induction l with
   | nil => rfl
   | cons a l ih =>
@@ -542,6 +542,7 @@ private theorem primrec_all
     (Primrec.const true) hstep
   refine h.of_eq ?_
   intro l
+  dsimp only [id]
   induction l with
   | nil => rfl
   | cons a l ih =>
@@ -568,7 +569,7 @@ private theorem primrec_mem
   | cons b l ih =>
       simp [List.foldr_cons, List.mem_cons, ih]
 
-/-! Primitive recursiveness of the raw computation. -/
+/- Primitive recursiveness of the raw computation. -/
 
 theorem primrec_normalize : Primrec₂ normalize := by
   refine Primrec.of_eq primrec_ofFn_vecOfList ?_
@@ -691,13 +692,8 @@ theorem primrec_layer : Primrec₂ layer := by
       Primrec₂ (fun q : Raw => fun x : ℕ × Rows => step q x.2) :=
     primrec_step.comp₂ Primrec₂.left
       (Primrec.snd.comp₂ Primrec₂.right)
-  have h :
-      Primrec₂ (fun q : Raw => fun n : ℕ =>
-        Nat.rec (seeds q) (fun _ s => step q s) n) :=
-    Primrec.nat_rec primrec_seeds hs
-  refine Primrec.of_eq h ?_
-  rintro ⟨q, n⟩
-  change Nat.rec (seeds q) (fun _ s => step q s) n = layer q n
+  have h := Primrec.nat_rec primrec_seeds hs
+  refine Primrec₂.of_eq h fun q n => ?_
   induction n with
   | zero => rfl
   | succ n ih => exact congrArg (step q) ih
@@ -705,11 +701,11 @@ theorem primrec_layer : Primrec₂ layer := by
 theorem primrec_accepts : Primrec₂ accepts := by
   change Primrec (fun x : Raw × ℕ =>
     decide (normalize x.1.1 x.1.2.2.2.2 ∈ layer x.1 x.2))
-  exact primrec_mem.comp
+  exact (primrec_mem.comp
     (primrec_normalize.comp
       (primrec_dim.comp Primrec.fst)
       (primrec_target.comp Primrec.fst))
-    primrec_layer
+    primrec_layer).of_eq fun _ => decide_eq_decide.2 Iff.rfl
 
 theorem primrec_acceptsInput : Primrec₂ acceptsInput := by
   change Primrec (fun x : Input × ℕ => accepts (pack x.1) x.2)
