@@ -16,6 +16,7 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - **M0** (infrastructure): **done.** CI is green: a full Mathlib cache plus formal-conjectures builds in about 6 min on GitHub runners (run 46061735668).
 - **M1** (reachability is r.e.): **done.** `BvasReach.reach_re : REPred Reach`, axiom-clean (propext, Classical.choice, Quot.sound). `BvasReach/RE.lean` (~740 lines) is Astra's draft, fixed by Opus in 3 CI rounds (12 errors, then 2, then 0).
 - **M2** (reduction): **done.** `BvasReach.reachability_decidable_of : Separators → <the formal-conjectures target>`, axiom-clean. So the whole remaining gap is to construct one `Separators`: M3 for the computable checker, M4 for completeness via Theorem 3.3.
+- **M3.1:** **done**. The target now follows from `SemilinearOps` (three computable operations: `incl`, `shift`, `sum`) plus `Theorem33`.
 - **M3/M4 interface:** **done** (`BvasReach/Invariant.lean`). `IsInductive`, `mem_of_reachable` (soundness), `Theorem33` (M4, stated with Mathlib's `IsSemilinearSet`), `Checker` (M3), and `reachability_decidable_of_checker : Checker → Theorem33 → target` are all axiom-clean.
 - **M3** (checker): Mathlib already has semilinear sets, Presburger syntax and Ginsburg–Spanier definability (docs/M3-mathlib-audit.md), but no decision procedure. M3 therefore means: Presburger formulas as codes, plus a computable, correct decision procedure for Presburger sentences over ℕ, which is Mathlib's own TODO. Astra's original design is in docs/M3-design.md.
 
@@ -25,8 +26,10 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - [x] M1: `reach_re`
 - [x] M2: `Separators` interface and `reachability_decidable_of`
 - [x] M3: audit the pinned Mathlib (docs/M3-mathlib-audit.md), and refine `Separators` into `Checker` (M3) + `Theorem33` (M4)
-- [ ] M3.1 (glue; Astra's draft of `BvasReach/Checker.lean` is on branch `m3-checker`, so compile and fix it in CI): a Primcodable code type for semilinear subsets of ℕ^d (lists of linear sets), `denote`, `Checker.represent` from Mathlib's `IsSemilinearSet`, and `checkerOfOps : SemilinearOps → Checker`. `SemilinearOps` is the minimal interface of computable semilinear operations, as hypotheses.
-- [ ] M3.2 (engine): implement `SemilinearOps`, the decision procedure. Choose between Cooper quantifier elimination, automata, and direct semilinear algorithms once M3.1 fixes the interface.
+- [x] M3.1 (glue): `BvasReach/Checker.lean`. Codes are lists of linear sets; `SemilinearCode.represent` and `checkerOfOps` give `reachability_decidable_of_ops : SemilinearOps → Theorem33 → target`, axiom-clean. Astra's draft, fixed by Opus in 2 CI rounds (4 errors, then 0).: a Primcodable code type for semilinear subsets of ℕ^d (lists of linear sets), `denote`, `Checker.represent` from Mathlib's `IsSemilinearSet`, and `checkerOfOps : SemilinearOps → Checker`. `SemilinearOps` is the minimal interface of computable semilinear operations, as hypotheses.
+- [ ] M3.2a: `SemilinearOps.sum`. It's easy on linear-set lists: pairwise base sums and concatenated periods. Prove `sum_spec` and computability.
+- [ ] M3.2b: `SemilinearOps.shift`, an integer translate intersected with ℕ^d. This needs semilinear intersection with an integer-translated orthant, which is effective but nontrivial.
+- [ ] M3.2c: `SemilinearOps.incl`, inclusion of semilinear sets. This is the Presburger-strength core; choose the algorithm (Cooper, automata, or direct) first.
 - [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
