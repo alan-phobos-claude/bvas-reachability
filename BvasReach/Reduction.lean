@@ -37,7 +37,7 @@ theorem re_of_exists_check {q : Input → Prop} (f : Input → ℕ → Bool) (hf
   constructor
   · intro hd
     have hs := Nat.rfind_spec (Part.get_mem hd)
-    exact ⟨_, by simpa [eq_comm] using hs⟩
+    exact ⟨_, (Part.mem_some_iff.1 hs).symm⟩
   · rintro ⟨c, hc⟩
     obtain ⟨n, hn, -⟩ := Nat.rfind_min' (p := f a) hc
     exact Part.dom_iff_mem.2 ⟨n, hn⟩
