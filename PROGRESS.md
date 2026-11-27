@@ -13,13 +13,13 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 
 ## Status
 
-- **M0** (infrastructure): repo created, CI workflow added. First CI build pending.
-- **M1** (reachability is r.e.): target stated (`BvasReach.reach_re`, currently `sorry`). Astra plan requested.
+- **M0** (infrastructure): **done.** CI is green: a full Mathlib cache plus formal-conjectures builds in about 6 min on GitHub runners (run 46061735668).
+- **M1** (reachability is r.e.): target stated (`BvasReach.reach_re`, currently `sorry`). Astra plan in docs/M1-plan.md.
 
 ## Next tasks
 
-- [ ] M0: get the first CI build green, then commit `lake-manifest.json` for reproducibility
-- [ ] M1: write the layered reachability (`layer b n`): its definition, soundness and completeness
+- [x] M0: get the first CI build green, then commit `lake-manifest.json` for reproducibility
+- [ ] M1: follow docs/M1-plan.md. Write the layered reachability (`layer b n`): its definition, soundness and completeness
 - [ ] M1: prove the layer function and membership test computable over `Input`
 - [ ] M1: combine them into `reach_re`
 - [ ] M2: state the invariant-checker interface and Theorem 3.3 as hypotheses, then prove `reachability_decidable` from them
@@ -29,4 +29,5 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 | Date (UTC) | Effort | Purpose | Tokens |
 |---|---|---|---|
 | 2026-11-27 | high | Rank applied candidates; chose BVAS (top impact, months-scale) | ~86k |
-| 2026-11-27 | high | M1 plan (reachability r.e.) | pending |
+| 2026-11-27 | high | M1 plan (reachability r.e.), saved as docs/M1-plan.md | ~15,552 |
+| 2026-11-27 | medium | Quick review of open-math-agents PR #11013 (unrelated to BVAS) | ~5,753 |
