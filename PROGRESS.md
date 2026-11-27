@@ -16,15 +16,18 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - **M0** (infrastructure): **done.** CI is green: a full Mathlib cache plus formal-conjectures builds in about 6 min on GitHub runners (run 46061735668).
 - **M1** (reachability is r.e.): **done.** `BvasReach.reach_re : REPred Reach`, axiom-clean (propext, Classical.choice, Quot.sound). `BvasReach/RE.lean` (~740 lines) is Astra's draft, fixed by Opus in 3 CI rounds (12 errors, then 2, then 0).
 - **M2** (reduction): **done.** `BvasReach.reachability_decidable_of : Separators → <the formal-conjectures target>`, axiom-clean. So the whole remaining gap is to construct one `Separators`: M3 for the computable checker, M4 for completeness via Theorem 3.3.
-- **M3** (checker): design in docs/M3-design.md (Astra). It recommends a complete Presburger decision procedure via finite automata over binary encodings.
+- **M3/M4 interface:** **done** (`BvasReach/Invariant.lean`). `IsInductive`, `mem_of_reachable` (soundness), `Theorem33` (M4, stated with Mathlib's `IsSemilinearSet`), `Checker` (M3), and `reachability_decidable_of_checker : Checker → Theorem33 → target` are all axiom-clean.
+- **M3** (checker): Mathlib already has semilinear sets, Presburger syntax and Ginsburg–Spanier definability (docs/M3-mathlib-audit.md), but no decision procedure. M3 therefore means: Presburger formulas as codes, plus a computable, correct decision procedure for Presburger sentences over ℕ, which is Mathlib's own TODO. Astra's original design is in docs/M3-design.md.
 
 ## Next tasks
 
 - [x] M0: get the first CI build green, then commit `lake-manifest.json` for reproducibility
 - [x] M1: `reach_re`
 - [x] M2: `Separators` interface and `reachability_decidable_of`
-- [ ] M3: review docs/M3-design.md, audit the pinned Mathlib for automata / Presburger pieces, fix the M3→M2 interface (semilinear codes, `isSeparator`), and refine `Separators` into "checker (M3) + Theorem 3.3 (M4)" hypotheses
-- [ ] M3: first module: Presburger syntax and semantics, uniform in d
+- [x] M3: audit the pinned Mathlib (docs/M3-mathlib-audit.md), and refine `Separators` into `Checker` (M3) + `Theorem33` (M4)
+- [ ] M3: decide between Mathlib's `presburger` syntax (check that `ModelTheory/Encoding` gives `Primcodable` for formulas) and our own Presburger syntax with a semantics bridge to Mathlib
+- [ ] M3: choose the algorithm (Cooper quantifier elimination or automata). One high-effort Astra call to re-plan with the audit in hand
+- [ ] M3: `Checker.represent` from `IsSemilinearSet.definable`, plus the syntactic construction of the four separator sentences
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
 ## Astra calls
