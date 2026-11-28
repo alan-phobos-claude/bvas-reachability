@@ -57,6 +57,7 @@ private theorem amalgamation_le_of_balance
   -- CHECK: definitional reduction of `toZ` to coordinatewise coercion.
   change (x i : ℤ) + (t i : ℤ) =
     (y i : ℤ) + (z i : ℤ) at ei
+  show z i ≤ t i
   omega
 
 private theorem amalgamation_initialized_subrun
@@ -68,8 +69,8 @@ private theorem amalgamation_initialized_subrun
   intro c hc
   apply hσ c
   change c ∈ σ.2.src
-  rw [← hC, Context.src_plug]
-  simp only [List.mem_append]
+  rw [← hC]
+  simp only [Context.src_plug, List.mem_append]
   tauto
 
 /-- Replacement with the inserted occurrence retained explicitly. -/
