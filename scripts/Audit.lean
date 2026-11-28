@@ -24,3 +24,6 @@ import BvasReach
 #print axioms BvasReach.M4.finitaryCylindric_iff_wqo
 #print axioms BvasReach.M4.reachable_iff_irun
 #print axioms BvasReach.M4.integer_polyhedron_finitary
+#print axioms BvasReach.M4.BTree.wellQuasiOrdered_emb
+#print axioms BvasReach.M4.wrunEmb_wqo
+#print axioms BvasReach.M4.wrun_amalgamation

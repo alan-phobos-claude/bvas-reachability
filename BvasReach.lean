@@ -16,3 +16,5 @@ import BvasReach.Ops.Small
 import BvasReach.M4.Periodic
 import BvasReach.M4.Runs
 import BvasReach.M4.Polyhedra
+import BvasReach.M4.Kruskal
+import BvasReach.M4.WSVAS
