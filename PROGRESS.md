@@ -18,6 +18,7 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - **M2** (reduction): **done.** `BvasReach.reachability_decidable_of : Separators → <the formal-conjectures target>`, axiom-clean. So the whole remaining gap is to construct one `Separators`: M3 for the computable checker, M4 for completeness via Theorem 3.3.
 - **M3.1:** **done**. The target now follows from `SemilinearOps` (three computable operations: `incl`, `shift`, `sum`) plus `Theorem33`.
 - **M3/M4 interface:** **done** (`BvasReach/Invariant.lean`). `IsInductive`, `mem_of_reachable` (soundness), `Theorem33` (M4, stated with Mathlib's `IsSemilinearSet`), `Checker` (M3), and `reachability_decidable_of_checker : Checker → Theorem33 → target` are all axiom-clean.
+- **M3.2c** (decider): the bounded search and its correctness are done; only `SmallCounterexample` (the automata bound) remains, about 1–2k lines (M3.2c.3–5).
 - **M3** (checker): Mathlib already has semilinear sets, Presburger syntax and Ginsburg–Spanier definability (docs/M3-mathlib-audit.md), but no decision procedure. M3 therefore means: Presburger formulas as codes, plus a computable, correct decision procedure for Presburger sentences over ℕ, which is Mathlib's own TODO. Astra's original design is in docs/M3-design.md.
 
 ## Next tasks
@@ -34,7 +35,11 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
   - **Chosen** (Astra, 2026-11-28; docs/M3.2c-plan.md): automata are used only inside the correctness proof, to get an explicit counterexample bound, and the decider is a bounded search over lists, so it's trivially Primrec. Estimated at 1.6k–2.8k lines.
   - **Plan order:** (1) coefficients, (2) the bound and list primitives with their Primrec proofs, (3) binary encoding and scalar carry automata, (4) vector equation automata and membership projection, (5) the short-word theorem leading to `small_counterexample`, (6) bounded-search correctness and assembling `InclShiftDecider`.
   - [x] M3.2c.1: `BvasReach/Ops/Coefficients.lean` (`periodAt`, `evalLinear`, `vmax`, `dropZero`, coefficient characterisations, `same_width_coefficients`). Axiom-clean, green on the first CI run.
-  - [ ] M3.2c.2: define the numerical bound and list primitives (integer adapters, `box`, bound computation), with Primrec proofs. See docs/M3.2c-plan.md §§2.6–2.7 and §3, "Bounded search".
+  - [x] M3.2c.2: `BvasReach/Ops/Search.lean` (the executable bounded search `inclShiftSearch`, `box`, the explicit bound `2^(S·2^T)`, integer adapters, all `Primrec` jointly in `d`; list-level specs) and `Ops/SearchSpec.lean` (`inclShiftSearch_spec`: the search is correct given `SmallCounterexample`; `reachability_decidable_of_small : SmallCounterexample → Theorem33 → target`). Axiom-clean, green on the first CI run (46118743325). Search.lean only imports `Mathlib.Computability`, so it was checked locally first (recipe: `state/lc-setup.sh` in maths-watcher).
+  - **M3 is now exactly one `Prop`: `Search.SmallCounterexample`** (a counterexample to the inclusion for linear set `l` can be shrunk below `bound d r l b`).
+  - [ ] M3.2c.3: binary words and scalar carry automata (plan §2.2–2.3; §3 "Binary words", "Equation automata"). LSB-first words over `Fin n → Bool`, `val`, length-`t` encodings of tuples `< 2^t`; the carry DFA for `k + Σ a_j x_j = 0` with `2H+2` states and its correctness by induction on the word.
+  - [ ] M3.2c.4: vector equation automata (products) and same-width membership projection (plan §2.4).
+  - [ ] M3.2c.5: short-word theorem and state counting, proving `SmallCounterexample` (plan §2.5–2.6). Check that the state counts match `stateBound`/`rhsStateBound` in `Ops/Search.lean`.
 - [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
