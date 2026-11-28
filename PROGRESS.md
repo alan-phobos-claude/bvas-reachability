@@ -45,8 +45,8 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - [ ] M4: plan in docs/M4-plan.md (13 modules, 43k–90k lines).
   - [x] M4.1: `BvasReach/M4/Periodic.lean`, Lemma 2.1 (`periodic_fg_iff_wqo`, all `d`) plus the cylindric API (`finitaryCylindric_iff_wqo`, `finitaryCylindric_of_subset`, `FinitaryCylindric.isSemilinearSet` over ℤ^d and ℕ^d). Astra draft, 2 fixes, axiom-clean (checked locally; imports only Mathlib).
   - [x] M4.2: `BvasReach/M4/Runs.lean` (1.4k lines): `Derivation`/`Run`/`IRun`, **`reachable_iff_irun`** (adapter to `Bvas.Reachable`), leaf raising (Fact 3.2), grafting, `ReachAll`/`ReachMany`/`ReachOne`, contexts, `Attractor`, Lemma 3.7 (`attractor_extend`), `attractor_inductive_iff`, and the §1.3 invariant adapter. Astra draft: 7 errors on the first CI run, all fixed by Opus in one round; green (46132668604), axiom-clean.
-  - [ ] M4.4a: Astra draft in progress (cones/`lin`/`closedLin` wrappers, Lemma 6.6, lattice-relative 6.6).
-  - [ ] M4.6: Astra decomposition plan in progress, to be saved as docs/M4.6-plan.md.
+  - [ ] M4.4a: `BvasReach/M4/Polyhedra.lean` (Astra draft), compiling in CI (branch `m44a`).
+  - [ ] M4.6: plan in docs/M4.6-plan.md. It recommends Leroux 2012 §§4–6 (transformers) for the VAS geometry, plus the FoSSaCS 2026 BVAS→VASS-section reduction. It flags a repair to Lemma 4.6 (carry the semilinear mask through) and that M4.3's amalgamation must also preserve run size.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
 ## Astra calls
@@ -63,5 +63,5 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 | 2026-11-27 | high | M4 plan from the full paper text, saved as docs/M4-plan.md | ~120,630 |
 | 2026-11-28 | high | M4.1 Lean draft (BvasReach/M4/Periodic.lean, 857 lines): **2 errors on first compile**, fixed by Opus; Lemma 2.1 axiom-clean | ~50,146 |
 | 2026-11-28 | high | M4.2 Lean draft (BvasReach/M4/Runs.lean, 1,410 lines: runs, `reachable_iff_irun`, attractors, Lemma 3.7): **7 errors**, fixed in 1 CI round | ~44,747 |
-| 2026-11-28 | high | M4.6 audited decomposition plan (external almost-semilinear theorem) | running |
-| 2026-11-28 | high | M4.4a Lean draft (RatCone wrappers, Lemma 6.6 integer polyhedra, lattice-relative version) | running |
+| 2026-11-28 | high | M4.6 audited decomposition plan (web-checked sources), saved as docs/M4.6-plan.md: Leroux 2012 transformer route (no KLM); 15.9k–31.1k lines | ~186,684 |
+| 2026-11-28 | high | M4.4a Lean draft (BvasReach/M4/Polyhedra.lean, 1,051 lines: RatCone wrappers, Lemma 6.6, lattice-relative version) | ~45,780 |

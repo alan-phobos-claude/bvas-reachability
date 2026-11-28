@@ -15,3 +15,4 @@ import BvasReach.Ops.ShortWord
 import BvasReach.Ops.Small
 import BvasReach.M4.Periodic
 import BvasReach.M4.Runs
+import BvasReach.M4.Polyhedra
