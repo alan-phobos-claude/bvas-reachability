@@ -69,7 +69,7 @@ namespace RatCone
 
 instance : SetLike (RatCone d) (QVec d) where
   coe C := C.carrier
-  coe_injective' C D h := by
+  coe_injective C D h := by
     cases C with
     | mk C hC =>
       cases D with
@@ -107,9 +107,8 @@ theorem add_mem (C : RatCone d) {x y : QVec d}
     x + y ∈ C :=
   C.toAddSubmonoid.add_mem hx hy
 
-instance : SemilatticeInf (RatCone d) where
-  __ := inferInstanceAs (PartialOrder (RatCone d))
-  inf C D :=
+instance : Min (RatCone d) where
+  min C D :=
     { carrier := {x | x ∈ C ∧ x ∈ D}
       zero_mem' := ⟨C.zero_mem, D.zero_mem⟩
       add_mem' := by
@@ -118,15 +117,12 @@ instance : SemilatticeInf (RatCone d) where
       smul_mem := by
         intro a x ha hx
         exact ⟨C.smul_mem ha hx.1, D.smul_mem ha hx.2⟩ }
-  inf_le_left := by
-    intro C D x hx
-    exact hx.1
-  inf_le_right := by
-    intro C D x hx
-    exact hx.2
-  le_inf := by
-    intro C D E hCD hCE x hx
-    exact ⟨hCD hx, hCE hx⟩
+
+instance : SemilatticeInf (RatCone d) :=
+  { (inferInstance : PartialOrder (RatCone d)), (inferInstance : Min (RatCone d)) with
+    inf_le_left := fun _ _ _ hx => hx.1
+    inf_le_right := fun _ _ _ hx => hx.2
+    le_inf := fun _ _ _ hCD hCE _ hx => ⟨hCD hx, hCE hx⟩ }
 
 @[simp]
 theorem mem_inf {C D : RatCone d} {x : QVec d} :
@@ -199,7 +195,7 @@ theorem mem_groupHull_of_mem {P : AddSubmonoid (ZVec d)}
 theorem groupHull_mono :
     Monotone (@groupHull d) := by
   intro P Q hPQ
-  apply AddSubgroup.closure_le.mpr
+  apply (AddSubgroup.closure_le _).mpr
   intro x hx
   exact mem_groupHull_of_mem (hPQ hx)
 
@@ -384,7 +380,7 @@ def topologicalClosure (C : RatCone d) : RatCone d where
           (fun y : QVec d => a • y) ⁻¹'
             closure (C : Set (QVec d)) :=
       closure_mapsTo_closed
-        (continuous_const.smul continuous_id)
+        (continuous_const_smul a)
         isClosed_closure
         (fun y hy => subset_closure (C.smul_mem ha hy))
     exact h hx
@@ -726,7 +722,7 @@ theorem lifted_difference
   have hdecomp : v = u + (v - u) := by
     funext j
     change v j = u j + (v j - u j)
-    have hj := huv j
+    have hj : u j ≤ v j := huv j
     omega
   have hsystem :
       liftSystem a v =
@@ -862,7 +858,7 @@ theorem generatorGroup_eq_closure (g : Fin m → ZVec d) :
     exact generatorMap_mem
       (AddSubgroup.closure (Set.range g)) g
       (fun j => AddSubgroup.subset_closure ⟨j, rfl⟩) z
-  · apply AddSubgroup.closure_le.mpr
+  · apply (AddSubgroup.closure_le _).mpr
     rintro x ⟨j, rfl⟩
     exact generator_mem_generatorGroup g j
 
@@ -881,9 +877,8 @@ theorem dot_generatorMap
   rw [map_sum]
   apply Finset.sum_congr rfl
   intro j hj
-  rw [map_zsmul]
-  simpa only [zsmul_eq_mul] using
-    (mul_comm (z j) (dotHom a (g j)))
+  rw [map_zsmul, smul_eq_mul]
+  exact mul_comm _ _
 
 theorem mem_polyhedron_generatorMap_iff
     (g : Fin m → ZVec d)
@@ -893,7 +888,8 @@ theorem mem_polyhedron_generatorMap_iff
   change
     (∀ i, c i ≤ dot (a i) (generatorMap g z)) ↔
       ∀ i, c i ≤ dot (pullbackRows g a i) z
-  simp only [dot_generatorMap, pullbackRows]
+  simp only [dot_generatorMap]
+  rfl
 
 theorem mem_recession_generatorMap_iff
     (g : Fin m → ZVec d)
@@ -903,7 +899,8 @@ theorem mem_recession_generatorMap_iff
   change
     (∀ i, 0 ≤ dot (a i) (generatorMap g z)) ↔
       ∀ i, 0 ≤ dot (pullbackRows g a i) z
-  simp only [dot_generatorMap, pullbackRows]
+  simp only [dot_generatorMap]
+  rfl
 
 /-- Recession periods satisfying the lattice restriction. -/
 def latticeRecessionCone
