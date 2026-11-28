@@ -644,7 +644,7 @@ private theorem m45_perturbation_mem_closure (C : RatCone d) (x y : QVec d)
     exact subset_closure (h t ht)
   have h0 : (0 : ℚ) ∈ closure (Set.Ioi (0 : ℚ)) := by
     rw [closure_Ioi]
-    exact Set.left_mem_Ici
+    exact Set.mem_Ici.mpr (le_refl (0 : ℚ))
   have hx := closure_minimal hsub hT h0
   change x + (0 : ℚ) • y ∈ closure (C : Set (QVec d)) at hx
   exact (RatCone.mem_topologicalClosure C x).2 (by simpa using hx)
