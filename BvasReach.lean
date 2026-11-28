@@ -6,3 +6,5 @@ import BvasReach.Checker
 import BvasReach.Ops.Sum
 import BvasReach.Ops.Assemble
 import BvasReach.Ops.Coefficients
+import BvasReach.Ops.Search
+import BvasReach.Ops.SearchSpec

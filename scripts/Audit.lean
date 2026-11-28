@@ -11,3 +11,6 @@ import BvasReach
 #print axioms BvasReach.SemilinearCode.computable_sumCode
 #print axioms BvasReach.reachability_decidable_of_decider
 #print axioms BvasReach.SemilinearCode.same_width_coefficients
+#print axioms BvasReach.Search.computable_inclShiftSearch
+#print axioms BvasReach.Search.inclShiftSearch_spec
+#print axioms BvasReach.reachability_decidable_of_small
