@@ -20,3 +20,6 @@ import BvasReach
 #print axioms BvasReach.Auto.small_bad
 #print axioms BvasReach.Search.smallCounterexample
 #print axioms BvasReach.reachability_decidable_of_theorem33
+#print axioms BvasReach.M4.periodic_fg_iff_wqo
+#print axioms BvasReach.M4.finitaryCylindric_iff_wqo
+#print axioms BvasReach.M4.reachable_iff_irun
