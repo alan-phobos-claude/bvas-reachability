@@ -1,0 +1,60 @@
+# Lessons learned (workflow and Lean gotchas)
+
+These are collected from the sessions of 2026-11-27 and 2026-11-28, which covered M1–M3 and M4.1–M4.4, M4.8 and parts of M4.3. Read this before drafting or fixing Lean here, and paste the relevant parts into Astra briefs.
+
+## Workflow that works
+
+- **Astra drafts, Opus fixes.** A high-effort Astra call writes a whole module (400–1,400 lines) from an inlined brief. Opus then compiles it and fixes it.
+  - **Typical result:** 2–24 errors on the first compile, and green after 1–3 fix rounds.
+  - **Measured on M4:** 857 lines with 2 errors; 1,410 lines with 7; 1,051 lines with 17, then 1, then 0; 1,028 lines with 24, then 1, then 0.
+- **Brief contents:**
+  - the exact target statements;
+  - the plan section;
+  - the paper text;
+  - **the compiled interface** of the modules it builds on, meaning declarations with their full statements and proofs elided (definitions in full);
+  - the pinned Mathlib source for any unfamiliar API.
+
+  Tell it "`-- CHECK:` before uncertain names" and "if the scope is too large, deliver the first items completely".
+  - **Elided definitions cause errors.** When definition bodies were elided, the draft guessed them wrong (`groupHull`, `RatCone.FG`), so inline definitions in full.
+- **Check locally when you can.** A module that imports only `Mathlib.*` (not `FormalConjecturesUtil`, which pulls in all of Mathlib) can be checked on the small dev box. It takes about 3 minutes to set up and about 1.2 GB (`maths-watcher/state/lc-setup.sh`). Then run `systemd-run --user --scope -p MemoryMax=1800M lake env lean File.lean`. This was much faster than 4-minute CI rounds for Search, Equation, SourceAuto, Membership, ShortWord, Periodic and Kruskal.
+- **CI-only modules:** anything importing `BvasReach.Invariant` or `Checker`, or importing `Mathlib`/`Mathlib.Tactic` wholesale.
+- **Reading CI errors:** strip the log prefix with `gh run view <id> --log-failed | cut -f3- | sed 's/^[0-9T:.Z-]* //'`, then `grep -A25 '^error: .*BvasReach'`.
+- **Run independent drafts in parallel.** Two Astra calls at once work fine.
+
+## Lean 4 v4.33.1 / Mathlib `0df444a` gotchas
+
+| Symptom | Fix |
+|---|---|
+| `omega` fails on `huv j` where `huv : u ≤ v` for Pi types | Ascribe it: `have hj : u j ≤ v j := huv j`. The Pi-`≤` instance path is opaque to `omega`. |
+| `omega` and `Int.ofNat` / `Int.negSucc` | Rewrite first with `Int.ofNat_eq_natCast` (`Int.ofNat_eq_coe` is deprecated) and `Int.negSucc_eq`. |
+| `push_cast` on `((l.sum : ℕ) : ℤ)` breaks `omega` (it loses nonnegativity) | Leave the ℕ-cast atom uncast and let `omega` treat it as nonnegative. |
+| `SetLike` instance: "`coe_injective'` is not a field" | The field is `coe_injective`. |
+| `SemilatticeInf` instance: "Fields missing: `inf`" | Define `instance : Min X` first, then `{ (inferInstance : PartialOrder X) with inf := fun a b => min a b, inf_le_left := …, … }`. `⊓` is `Min.min`. |
+| `AddSubgroup.closure_le.mpr` unknown | `closure_le` takes `K` explicitly: `(AddSubgroup.closure_le _).mpr`. |
+| `Submodule.fg_of_noetherian` unknown | `IsNoetherian.noetherian L`. |
+| Mixed-sign division inequality | `rw [(neg_div_neg_eq _ _).symm, div_le_div_iff₀ h₁ h₂]`, then `nlinarith`. |
+| `prefix` used as a declaration name | It's a keyword; rename it (e.g. `prepend`). |
+| `List.Sublist` induction case names | `slnil`, `cons`, `cons_cons` (not `cons₂`). |
+| `List.SublistForall₂` ↔ explicit form | `List.sublistForall₂_iff : SublistForall₂ R l₁ l₂ ↔ ∃ l, Forall₂ R l₁ l ∧ l <+ l₂`. |
+| Higman's lemma | `Set.PartiallyWellOrderedOn.partiallyWellOrderedOn_sublistForall₂ r h`, which needs `[IsPreorder α r]`. Write the set argument with `Set.PartiallyWellOrderedOn {l | …} R` rather than dot notation on a set-builder. |
+| Ramsey-style subsequence | `exists_increasing_or_nonincreasing_subseq` needs `[IsTrans α r]`; the primed version only gives consecutive pairs. **Kruskal needs a transitive label relation.** |
+| Products of WQOs | Mathlib's `WellQuasiOrdered.prod` needs `IsPreorder`. A hand-rolled version needs transitivity of the first factor only. Put the transitivity argument after the WQO hypothesis, with explicit binders, or unification fails. |
+| `rfl`/`change` fail on functions defined by pattern matching on indexed families (`Context.raise`) | Use `simp only [Context.raise, Context.nodeCount]`, i.e. the equation lemmas. |
+| `subst` fails ("occurs at …") because a context's *type* mentions the variable (`Context b (Run.tgt ⟨y, q⟩) …`) | First `change ∃ C : Context b x y, C.plug p = q at hsub` to normalise the indices, then `obtain` and `subst`. |
+| `rw [lemma]` fails with "not type-correct under implicit transparency" (sigma-type runs `ρ.2 : Derivation b ρ.1` vs `ρ.tgt`) | Use the lemma as a term: `exact (Context.plug_comp D C ρ.2).trans (by rw [hC]; exact hD)`. |
+| Induction hypothesis over a destructured run (`ih _ h` fails to unify `Run.tree ?m`) | Pass the run explicitly: `ih ⟨_, .unary r' hr' p hw'⟩ h`. |
+| `simp only [..., ih]` doesn't fire when `ih : ∀ h, …` | Use `rw [ih h]` afterwards. |
+| `split_ifs` says "no if-then-else" on `(fun i => if …) i` | Run `dsimp only` first. |
+| `change` on `(∑ r, Y r • A r) 0 = 0 0` | First `simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]`. |
+| `abs_one` unknown with light imports | `abs_of_nonneg zero_le_one`. `|c * x|` with `c ∈ {0,1}`: `cases c <;> simp`. |
+| `ring` unknown with light imports | `import Mathlib.Tactic.Ring`, or use `mul_left_comm` etc. |
+| `Computable` unknown when importing only `Primrec.List` | `import Mathlib.Computability.Partrec`. |
+| `Primrec` plumbing | Prove the uncurried version, then `.of_eq fun _ => rfl`. Use `.to₂` rather than relying on higher-order unification of `Primrec₂`. Generic `list_all`/`list_any`/`sum`/`prod` come via `Primrec.list_foldr`, and `x ^ y` via `Primrec.nat_iterate`. |
+| Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
+
+## Paper and plan facts worth remembering
+- **M4.6 is an external theorem.** It's the almost-semilinear intersection theorem, from Bizière–Leroux–Sutre's FoSSaCS 2026 paper (BVAS → VASS section) plus Leroux 2012 §§4–6 (transformers). See `docs/M4.6-plan.md`.
+  - **Lemma 4.6 needs a repair:** carry the semilinear mask through the construction.
+  - **M4.3 amalgamation must preserve run size** as well as targets.
+- **Repairs so far:** lattice-relative Lemma 6.6 (`lattice_integer_polyhedron_finitary`, which repairs risk 5.11) and decorations including initial leaves (risk 5.3) are done.
+- **Useful prior art upstream:** a rational Farkas lemma by Fourier–Motzkin elimination exists in lefttosolve's `proofs/mo-148821.lean`. It has no licence, so it's a reference only; we wrote our own. See `docs/upstream-reuse.md`.

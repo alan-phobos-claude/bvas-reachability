@@ -24,7 +24,7 @@ BVAS model branching computations in program and protocol verification (recursiv
 | **M1** | `reach_re : REPred Reach`, reachability is r.e. (enumerate derivation trees) | **done** |
 | **M2** | Conditional reduction: `reachability_decidable_of (S : Separators)` proves the target from any computable, sound and complete non-reachability checker | **done** |
 | **M3** | Semilinear checker: a primitive-recursive bounded search for the ∀∃ inclusion test, with its bound proved via carry automata, projection and short words. `reachability_decidable_of_theorem33 : Theorem33 → target`, axiom-clean | **done** (2026-11-28) |
-| **M4** | The paper's core (§§2–7): well-quasi-orders and Dickson's lemma, linearisations and asymptotic definability, safe linearisation (WSVAS amalgamation), face-stripping, the well-founded induction on safety witnesses | open |
+| **M4** | The paper's core (§§2–7). **Done so far (`BvasReach/M4/`, ~7k lines, axiom-clean):** Lemma 2.1 and cylindric sets; run semantics and attractors (Lemma 3.7); Kruskal's theorem for binary trees and the run-embedding WQO; Lemma 6.6 plus its lattice-relative repair; rational Farkas, Minkowski–Weyl and Gordan; WSVAS and Appendix C. **Remaining:** amalgamation, definability, the external almost-semilinear theorem (`docs/M4.6-plan.md`), transformers, safe linearisation, face stripping, witnesses, §7 | in progress |
 
 ## Building
 
