@@ -84,7 +84,7 @@ theorem eq_nil_of_right_nil
   cases h
   rfl
 
-theorem prefix (pre : List β) (h : ListEmbedding r xs ys) :
+theorem prepend (pre : List β) (h : ListEmbedding r xs ys) :
     ListEmbedding r xs (pre ++ ys) := by
   induction pre with
   | nil =>
@@ -99,7 +99,7 @@ theorem append
     ListEmbedding r (xs₁ ++ xs₂) (ys₁ ++ ys₂) := by
   induction h₁ with
   | nil ys₁ =>
-      simpa only [List.nil_append] using prefix ys₁ h₂
+      simpa only [List.nil_append] using prepend ys₁ h₂
   | skip h ih =>
       exact .skip ih
   | cons hxy h ih =>
@@ -166,7 +166,7 @@ theorem iff_exists_forall₂_sublist :
         exact .nil []
     | cons y hsub ih =>
         exact .skip (ih hrel)
-    | cons₂ y hsub ih =>
+    | cons_cons y hsub ih =>
         cases hrel with
         | cons hxy hrel =>
             exact .cons hxy (ih hrel)
@@ -177,9 +177,8 @@ theorem iff_sublistForall₂ :
   -- CHECK: `List.SublistForall₂` is expected to unfold to the
   -- intermediate-sublist characterization, possibly with reversed
   -- conjunct order.
-  simpa only [List.SublistForall₂, and_comm] using
-    (iff_exists_forall₂_sublist
-      (r := r) (xs := xs) (ys := ys))
+  rw [List.sublistForall₂_iff]
+  exact iff_exists_forall₂_sublist
 
 end ListEmbedding
 
@@ -207,7 +206,7 @@ private theorem wsv_toZ_add_sub
     BvasReach.toZ (a + (b - c)) =
       BvasReach.toZ a + BvasReach.toZ b - BvasReach.toZ c := by
   funext i
-  have hi := h i
+  have hi : c i ≤ b i := h i
   change ((a i + (b i - c i) : ℕ) : ℤ) =
     (a i : ℤ) + (b i : ℤ) - (c i : ℤ)
   omega
@@ -216,8 +215,8 @@ private theorem wsv_add_sub_comm
     {a b c : NVec d} (ha : c ≤ a) (hb : c ≤ b) :
     a + (b - c) = b + (a - c) := by
   funext i
-  have hai := ha i
-  have hbi := hb i
+  have hai : c i ≤ a i := ha i
+  have hbi : c i ≤ b i := hb i
   change a i + (b i - c i) = b i + (a i - c i)
   omega
 
@@ -718,7 +717,7 @@ theorem emb_cons_iff
   · rintro ⟨has, x, y, v, q₀, q₁, hv, heq, hax, huv, hp⟩
     refine ⟨has, hp.2.1, ?_⟩
     rw [heq]
-    exact ListEmbedding.prefix q₀.encode
+    exact ListEmbedding.prepend q₀.encode
       (.cons ⟨hax, huv, hp.1⟩ hp.2.2)
 
 end WPath
@@ -805,10 +804,10 @@ theorem transitionWord_wqo (V : WSVAS d) :
         (transitionLabelLE V) :=
     wsv_univ_pwo (transitionLabel_wqo V)
   have hwords :
-      {l : List (TransitionLabel V) |
-        ∀ x, x ∈ l → x ∈ (Set.univ : Set (TransitionLabel V))}
-        .PartiallyWellOrderedOn
-          (List.SublistForall₂ (transitionLabelLE V)) :=
+      Set.PartiallyWellOrderedOn
+        {l : List (TransitionLabel V) |
+          ∀ x, x ∈ l → x ∈ (Set.univ : Set (TransitionLabel V))}
+        (List.SublistForall₂ (transitionLabelLE V)) :=
     Set.PartiallyWellOrderedOn.partiallyWellOrderedOn_sublistForall₂
       (transitionLabelLE V) hlabels
   -- CHECK: namespace of `partiallyWellOrderedOn_iff_exists_lt`.
@@ -874,7 +873,7 @@ theorem gap_amalgamation
   have hpr : Emb p r := by
     refine ⟨wsv_le_add_right a₀ (b₀ - c), ?_, ?_⟩
     · intro i
-      have hi := hb₁ i
+      have hi : c i ≤ b₁ i := hb₁ i
       change a₁ i ≤ b₁ i + (a₁ i - c i)
       omega
     · rw [hr]
@@ -885,11 +884,11 @@ theorem gap_amalgamation
   have hqr : Emb q r := by
     refine ⟨?_, wsv_le_add_right b₁ (a₁ - c), ?_⟩
     · intro i
-      have hi := ha₀ i
+      have hi : c i ≤ a₀ i := ha₀ i
       change b₀ i ≤ a₀ i + (b₀ i - c i)
       omega
     · rw [hr]
-      exact ListEmbedding.prefix
+      exact ListEmbedding.prepend
         (p.raise (b₀ - c)).encode
         (encode_raise_embedding q (a₁ - c))
 
