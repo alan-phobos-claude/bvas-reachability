@@ -33,7 +33,8 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
   - **Candidate algorithms:** Cooper quantifier elimination on a small formula syntax; automata over LSB-first binary (Mathlib has DFA/NFA); or direct semilinear algorithms (Hilbert bases and complements).
   - **Chosen** (Astra, 2026-11-28; docs/M3.2c-plan.md): automata are used only inside the correctness proof, to get an explicit counterexample bound, and the decider is a bounded search over lists, so it's trivially Primrec. Estimated at 1.6k–2.8k lines.
   - **Plan order:** (1) coefficients, (2) the bound and list primitives with their Primrec proofs, (3) binary encoding and scalar carry automata, (4) vector equation automata and membership projection, (5) the short-word theorem leading to `small_counterexample`, (6) bounded-search correctness and assembling `InclShiftDecider`.
-  - [ ] M3.2c.1: `BvasReach/Ops/Coefficients.lean` (`periodAt`, `evalLinear`, `vmax`, coefficient characterisations, `same_width_coefficients`). In CI.
+  - [x] M3.2c.1: `BvasReach/Ops/Coefficients.lean` (`periodAt`, `evalLinear`, `vmax`, `dropZero`, coefficient characterisations, `same_width_coefficients`). Axiom-clean, green on the first CI run.
+  - [ ] M3.2c.2: define the numerical bound and list primitives (integer adapters, `box`, bound computation), with Primrec proofs. See docs/M3.2c-plan.md §§2.6–2.7 and §3, "Bounded search".
 - [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
