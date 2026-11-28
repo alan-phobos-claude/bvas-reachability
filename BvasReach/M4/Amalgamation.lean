@@ -64,13 +64,17 @@ private theorem amalgamation_initialized_subrun
     {ρ σ : Run b} (hsub : Subrun ρ σ)
     (hσ : Initialized σ) :
     Initialized ρ := by
+  rcases ρ with ⟨x, p⟩
+  rcases σ with ⟨y, q⟩
+  change ∃ C : Context b x y, C.plug p = q at hsub
   obtain ⟨C, hC⟩ := hsub
-  change LeavesIn (Initial b) ρ.2.src
+  subst hC
+  change LeavesIn (Initial b) p.src
   intro c hc
   apply hσ c
-  change c ∈ σ.2.src
-  rw [← hC]
-  simp only [Context.src_plug, List.mem_append]
+  change c ∈ (C.plug p).src
+  rw [Context.src_plug]
+  simp only [List.mem_append]
   tauto
 
 /-- Replacement with the inserted occurrence retained explicitly. -/
