@@ -50,6 +50,10 @@ These are collected from the sessions of 2026-11-27 and 2026-11-28, which covere
 | `ring` unknown with light imports | `import Mathlib.Tactic.Ring`, or use `mul_left_comm` etc. |
 | `Computable` unknown when importing only `Primrec.List` | `import Mathlib.Computability.Partrec`. |
 | `Primrec` plumbing | Prove the uncurried version, then `.of_eq fun _ => rfl`. Use `.to₂` rather than relying on higher-order unification of `Primrec₂`. Generic `list_all`/`list_any`/`sum`/`prod` come via `Primrec.list_foldr`, and `x ^ y` via `Primrec.nat_iterate`. |
+| `simpa ... using h` where `h : x ∈ C.carrier` or `x ∈ P` but the goal is `x ∈ ↑C` (RatCone field `smul_mem`, coe to set) | `simp only [...] at h; exact h`. `exact` sees through the coercion; `simpa` doesn't. |
+| `rw [← hbw]` then `abel` fails, with `(fun x1 x2 => x1 + x2) b w` in the goal (from destructuring `Set.add` membership) | First restate it: `have hbw' : b + w = s + p := hbw`. |
+| `MinkowskiWeylAux.tail (Fin.cons c f)` isn't reduced by `simp only [tail, Fin.cons_succ]` under `let`s | `have : tail (B i) = f := rfl`, then `rw`. |
+| `exact le_rfl` on `0 ∈ Set.Ici 0` ("Preorder ?m stuck"); `Set.left_mem_Ici` unknown | `Set.mem_Ici.mpr (le_refl (0 : ℚ))`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering

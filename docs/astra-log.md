@@ -23,3 +23,5 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-28 | high | M4.3b Lean draft (BvasReach/M4/RunOrder.lean, 1,028 lines: RunEmb, `irunEmb_wqo` via Kruskal, replacement; amalgamation deferred): 24, then 1, then 0 errors | ~45,476 |
 | 2026-11-28 | high | M4.3c Lean draft (BvasReach/M4/Amalgamation.lean, 421 lines, `irun_amalgamation`). The first attempt hit the OpenAI usage limit; the re-run after the user reset it succeeded | ~37,069; 2, then 1, then 0 errors |
 | 2026-11-28 | high | M4 skeleton (8 files, ~1.2k lines: every remaining M4 statement, `sorry`'d, plus `M4.theorem33` assembled from them; docs/M4-skeleton.md). **0 errors on the first CI run** (46154766146); 96 sorries | ~148,621 |
+| 2026-11-28 | high | M4.5 Asymptotic proofs, 3 batches (`m4-asym-a/b/c`, 18 proofs): 7 errors, then 1, then 0 | ~248,322 |
+| 2026-11-28 | high | M4.10 FaceStrip proofs, 3 batches (`m4-face-a/b/c`, 15 proofs): 1 error, then 0 | ~178,354 |
