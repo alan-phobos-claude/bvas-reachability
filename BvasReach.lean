@@ -8,3 +8,5 @@ import BvasReach.Ops.Assemble
 import BvasReach.Ops.Coefficients
 import BvasReach.Ops.Search
 import BvasReach.Ops.SearchSpec
+import BvasReach.Ops.Equation
+import BvasReach.Ops.SourceAuto

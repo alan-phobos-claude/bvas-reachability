@@ -14,3 +14,6 @@ import BvasReach
 #print axioms BvasReach.Search.computable_inclShiftSearch
 #print axioms BvasReach.Search.inclShiftSearch_spec
 #print axioms BvasReach.reachability_decidable_of_small
+#print axioms BvasReach.Auto.equationDFA_correct
+#print axioms BvasReach.Auto.sourceDFA_correct
+#print axioms BvasReach.Auto.card_sourceState
