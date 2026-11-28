@@ -4,3 +4,4 @@ import BvasReach.Reduction
 import BvasReach.Invariant
 import BvasReach.Checker
 import BvasReach.Ops.Sum
+import BvasReach.Ops.Assemble

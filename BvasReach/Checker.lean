@@ -143,26 +143,20 @@ end SemilinearCode
 open SemilinearCode
 
 /--
-The M3.2 interface. All computability statements include the dimension as input.
+The M3.2 interface.
 
-Translation is performed in integer space and then intersected with `ℕ^d`.
-In particular, translating `{0}` by a vector with a negative coordinate gives
-the empty set.
+`inclShift d r a b` decides "every `w ∈ ℕ^d` with `w = v + r` for some `v ∈ a` lies in `b`",
+where `r` is an integer vector. This is the only Presburger-strength operation needed: all four
+separator conditions are instances of it. The Minkowski `sum` is elementary, and the concrete
+`SemilinearCode.sumCode` (`Ops/Sum.lean`) provides it.
 -/
 structure SemilinearOps where
-  incl : ℕ → Code → Code → Bool
-  incl_computable :
-    Computable fun q : ℕ × Code × Code => incl q.1 q.2.1 q.2.2
-  incl_spec :
-    ∀ d a b, incl d a b = true ↔ denote d a ⊆ denote d b
-
-  shift : ℕ → List ℤ → Code → Code
-  shift_computable :
-    Computable fun q : ℕ × List ℤ × Code => shift q.1 q.2.1 q.2.2
-  shift_spec :
-    ∀ d r c,
-      denote d (shift d r c) =
-        {w | ∃ v ∈ denote d c, toZ w = toZ v + vecOfList d r}
+  inclShift : ℕ → List ℤ → Code → Code → Bool
+  inclShift_computable :
+    Computable fun q : ℕ × List ℤ × Code × Code => inclShift q.1 q.2.1 q.2.2.1 q.2.2.2
+  inclShift_spec :
+    ∀ d r a b, inclShift d r a b = true ↔
+      ∀ v ∈ denote d a, ∀ w, toZ w = toZ v + vecOfList d r → w ∈ denote d b
 
   sum : ℕ → Code → Code → Code
   sum_computable :
@@ -191,26 +185,11 @@ theorem toZ_injective (d : ℕ) :
   have hi : (u i : ℤ) = (v i : ℤ) := congrFun h i
   exact_mod_cast hi
 
-/-- The integer point `r`, clipped to the nonnegative orthant. -/
-def point (d : ℕ) (r : List ℤ) : Code :=
-  O.shift d r zeroCode
-
-theorem mem_point (d : ℕ) (r : List ℤ) (w : Fin d → ℕ) :
-    w ∈ denote d (point O d r) ↔ toZ w = vecOfList d r := by
-  simp only [point, O.shift_spec, denote_zeroCode, Set.mem_setOf_eq,
-    Set.mem_singleton_iff, exists_eq_left, toZ_zero, zero_add]
-
-theorem incl_comp {α : Type} [Primcodable α]
-    {d : α → ℕ} {a b : α → Code}
-    (hd : Computable d) (ha : Computable a) (hb : Computable b) :
-    Computable fun x => O.incl (d x) (a x) (b x) :=
-  O.incl_computable.comp (hd.pair (ha.pair hb))
-
-theorem shift_comp {α : Type} [Primcodable α]
-    {d : α → ℕ} {r : α → List ℤ} {c : α → Code}
-    (hd : Computable d) (hr : Computable r) (hc : Computable c) :
-    Computable fun x => O.shift (d x) (r x) (c x) :=
-  O.shift_computable.comp (hd.pair (hr.pair hc))
+theorem inclShift_comp {α : Type} [Primcodable α]
+    {d : α → ℕ} {r : α → List ℤ} {a b : α → Code}
+    (hd : Computable d) (hr : Computable r) (ha : Computable a) (hb : Computable b) :
+    Computable fun x => O.inclShift (d x) (r x) (a x) (b x) :=
+  O.inclShift_computable.comp (hd.pair (hr.pair (ha.pair hb)))
 
 theorem sum_comp {α : Type} [Primcodable α]
     {d : α → ℕ} {a b : α → Code}
@@ -218,52 +197,48 @@ theorem sum_comp {α : Type} [Primcodable α]
     Computable fun x => O.sum (d x) (a x) (b x) :=
   O.sum_computable.comp (hd.pair (ha.pair hb))
 
-theorem point_comp {α : Type} [Primcodable α]
-    {d : α → ℕ} {r : α → List ℤ}
-    (hd : Computable d) (hr : Computable r) :
-    Computable fun x => point O (d x) (r x) :=
-  shift_comp O hd hr (Computable.const zeroCode)
+/-- `inclShift` from the singleton `{0}`: "every `w` with `toZ w = r` lies in `b`". -/
+theorem inclShift_zero_iff (d : ℕ) (r : List ℤ) (b : Code) :
+    O.inclShift d r zeroCode b = true ↔ ∀ w, toZ w = vecOfList d r → w ∈ denote d b := by
+  rw [O.inclShift_spec, denote_zeroCode]
+  constructor
+  · intro h w hw
+    exact h 0 rfl w (by rw [toZ_zero, zero_add]; exact hw)
+  · intro h v hv w hw
+    rw [Set.mem_singleton_iff] at hv
+    subst hv
+    exact h w (by rw [hw, toZ_zero, zero_add])
 
 def axiomTest (q : ℕ × Code) (r : List ℤ) : Bool :=
-  O.incl q.1 (point O q.1 r) q.2
+  O.inclShift q.1 r zeroCode q.2
 
 def unaryTest (q : ℕ × Code) (r : List ℤ) : Bool :=
-  O.incl q.1 (O.shift q.1 r q.2) q.2
+  O.inclShift q.1 r q.2 q.2
 
 def binaryTest (q : ℕ × Code) (r : List ℤ) : Bool :=
-  O.incl q.1 (O.shift q.1 r (O.sum q.1 q.2 q.2)) q.2
+  O.inclShift q.1 r (O.sum q.1 q.2 q.2) q.2
 
-/--
-A clipped point is empty or a singleton. It is disjoint from `I` precisely when
-it is empty or is not included in `I`. This also accepts every negative target.
--/
+/-- The target `r` avoids `I` iff no `w ∈ ℕ^d` has `toZ w = r` (so `{0}` shifted by `r` is
+included in `∅`) or the unique such `w` is not in `I`. -/
 def targetTest (q : ℕ × Code) (r : List ℤ) : Bool :=
-  O.incl q.1 (point O q.1 r) [] ||
-    !(O.incl q.1 (point O q.1 r) q.2)
+  O.inclShift q.1 r zeroCode [] || !(O.inclShift q.1 r zeroCode q.2)
 
 theorem computable_axiomTest : Computable₂ (axiomTest O) := by
-  change Computable fun x : (ℕ × Code) × List ℤ =>
-    O.incl x.1.1 (point O x.1.1 x.2) x.1.2
-  exact incl_comp O (Computable.fst.comp Computable.fst)
-    (point_comp O (Computable.fst.comp Computable.fst) Computable.snd)
-    (Computable.snd.comp Computable.fst)
+  change Computable fun x : (ℕ × Code) × List ℤ => O.inclShift x.1.1 x.2 zeroCode x.1.2
+  exact inclShift_comp O (Computable.fst.comp Computable.fst) Computable.snd
+    (Computable.const zeroCode) (Computable.snd.comp Computable.fst)
 
 theorem computable_unaryTest : Computable₂ (unaryTest O) := by
-  change Computable fun x : (ℕ × Code) × List ℤ =>
-    O.incl x.1.1 (O.shift x.1.1 x.2 x.1.2) x.1.2
-  exact incl_comp O (Computable.fst.comp Computable.fst)
-    (shift_comp O (Computable.fst.comp Computable.fst) Computable.snd
-      (Computable.snd.comp Computable.fst))
-    (Computable.snd.comp Computable.fst)
+  change Computable fun x : (ℕ × Code) × List ℤ => O.inclShift x.1.1 x.2 x.1.2 x.1.2
+  exact inclShift_comp O (Computable.fst.comp Computable.fst) Computable.snd
+    (Computable.snd.comp Computable.fst) (Computable.snd.comp Computable.fst)
 
 theorem computable_binaryTest : Computable₂ (binaryTest O) := by
   change Computable fun x : (ℕ × Code) × List ℤ =>
-    O.incl x.1.1 (O.shift x.1.1 x.2 (O.sum x.1.1 x.1.2 x.1.2)) x.1.2
-  exact incl_comp O (Computable.fst.comp Computable.fst)
-    (shift_comp O (Computable.fst.comp Computable.fst) Computable.snd
-      (sum_comp O (Computable.fst.comp Computable.fst)
-        (Computable.snd.comp Computable.fst)
-        (Computable.snd.comp Computable.fst)))
+    O.inclShift x.1.1 x.2 (O.sum x.1.1 x.1.2 x.1.2) x.1.2
+  exact inclShift_comp O (Computable.fst.comp Computable.fst) Computable.snd
+    (sum_comp O (Computable.fst.comp Computable.fst)
+      (Computable.snd.comp Computable.fst) (Computable.snd.comp Computable.fst))
     (Computable.snd.comp Computable.fst)
 
 theorem computable_targetTest : Computable₂ (targetTest O) := by
@@ -271,87 +246,51 @@ theorem computable_targetTest : Computable₂ (targetTest O) := by
     Computable.fst.comp Computable.fst
   have hc : Computable fun x : (ℕ × Code) × List ℤ => x.1.2 :=
     Computable.snd.comp Computable.fst
-  have hp : Computable fun x : (ℕ × Code) × List ℤ =>
-      point O x.1.1 x.2 :=
-    point_comp O hd Computable.snd
   exact Primrec.or.to_comp.comp
-    (incl_comp O hd hp (Computable.const []))
-    (Primrec.not.to_comp.comp (incl_comp O hd hp hc))
+    (inclShift_comp O hd Computable.snd (Computable.const zeroCode) (Computable.const []))
+    (Primrec.not.to_comp.comp
+      (inclShift_comp O hd Computable.snd (Computable.const zeroCode) hc))
 
 theorem axiomTest_true (d : ℕ) (c : Code) (r : List ℤ) :
     axiomTest O (d, c) r = true ↔
-      ∀ w, toZ w = vecOfList d r → w ∈ denote d c := by
-  rw [axiomTest, O.incl_spec]
-  constructor
-  · intro h w hw
-    exact h ((mem_point O d r w).2 hw)
-  · intro h w hw
-    exact h w ((mem_point O d r w).1 hw)
+      ∀ w, toZ w = vecOfList d r → w ∈ denote d c :=
+  inclShift_zero_iff O d r c
 
 theorem unaryTest_true (d : ℕ) (c : Code) (r : List ℤ) :
     unaryTest O (d, c) r = true ↔
       ∀ v ∈ denote d c, ∀ w,
-        toZ w = toZ v + vecOfList d r → w ∈ denote d c := by
-  rw [unaryTest, O.incl_spec]
-  constructor
-  · intro h v hv w hw
-    apply h
-    rw [O.shift_spec]
-    exact ⟨v, hv, hw⟩
-  · intro h w hw
-    rw [O.shift_spec] at hw
-    rcases hw with ⟨v, hv, heq⟩
-    exact h v hv w heq
+        toZ w = toZ v + vecOfList d r → w ∈ denote d c :=
+  O.inclShift_spec d r c c
 
 theorem binaryTest_true (d : ℕ) (c : Code) (r : List ℤ) :
     binaryTest O (d, c) r = true ↔
       ∀ u ∈ denote d c, ∀ v ∈ denote d c, ∀ w,
         toZ w = toZ u + toZ v + vecOfList d r → w ∈ denote d c := by
-  rw [binaryTest, O.incl_spec]
+  rw [binaryTest, O.inclShift_spec, O.sum_spec]
   constructor
   · intro h u hu v hv w hw
-    apply h
-    rw [O.shift_spec]
-    refine ⟨u + v, ?_, ?_⟩
-    · rw [O.sum_spec]
-      exact ⟨u, hu, v, hv, rfl⟩
-    · rw [toZ_add]
-      exact hw
-  · intro h w hw
-    rw [O.shift_spec] at hw
-    rcases hw with ⟨s, hs, heq⟩
-    rw [O.sum_spec] at hs
-    rcases hs with ⟨u, hu, v, hv, rfl⟩
-    rw [toZ_add] at heq
-    exact h u hu v hv w heq
-
-theorem bool_not_true_iff (b : Bool) :
-    (!b = true) ↔ ¬ b = true := by
-  cases b <;> simp
+    exact h (u + v) ⟨u, hu, v, hv, rfl⟩ w (by rw [toZ_add]; exact hw)
+  · rintro h _ ⟨u, hu, v, hv, rfl⟩ w hw
+    rw [toZ_add] at hw
+    exact h u hu v hv w hw
 
 theorem targetTest_true (d : ℕ) (c : Code) (r : List ℤ) :
     targetTest O (d, c) r = true ↔
       ∀ w ∈ denote d c, toZ w ≠ vecOfList d r := by
-  classical
-  simp only [targetTest, Bool.or_eq_true, Bool.not_eq_true', Bool.eq_false_iff, ne_eq,
-    O.incl_spec, denote_nil]
+  rw [targetTest, Bool.or_eq_true, Bool.not_eq_true', Bool.eq_false_iff, ne_eq,
+    inclShift_zero_iff, inclShift_zero_iff, denote_nil]
   constructor
   · rintro (hempty | hnot) w hw heq
-    · exact hempty ((mem_point O d r w).2 heq)
+    · exact (hempty w heq).elim
     · apply hnot
       intro u hu
-      have huw : u = w :=
-        toZ_injective d (((mem_point O d r u).1 hu).trans heq.symm)
-      rw [huw]
+      rw [toZ_injective d (hu.trans heq.symm)]
       exact hw
   · intro h
-    by_cases hempty : denote d (point O d r) ⊆ ∅
-    · exact Or.inl hempty
-    · refine Or.inr ?_
-      intro hsub
-      apply hempty
-      intro w hw
-      exact h w (hsub hw) ((mem_point O d r w).1 hw)
+    by_cases hex : ∃ w, toZ w = vecOfList d r
+    · obtain ⟨w, hw⟩ := hex
+      refine Or.inr fun hall => h w (hall w hw) hw
+    · exact Or.inl fun w hw => (hex ⟨w, hw⟩).elim
 
 /-- A finite Boolean conjunction, implemented by natural-number recursion. -/
 def allBelow (f : ℕ → Bool) (n : ℕ) : Bool :=
