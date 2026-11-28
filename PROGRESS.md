@@ -74,4 +74,4 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 | 2026-11-28 | high | M4.8a Lean draft (BvasReach/M4/WSVAS.lean, 1,077 lines: WSVAS, run embedding WQO via Higman, Appendix C amalgamation, pumping): 15 errors, fixed in 1 round | ~44,084 |
 | 2026-11-28 | high | M4.4b Lean draft (BvasReach/M4/MinkowskiWeyl.lean, 1,133 lines: rational Farkas by Fourier–Motzkin, Minkowski–Weyl over ℚ, `fg_cone_closed`, Gordan, `closedLin_idempotent`): 15 errors, then 1, then 0 | ~40,115 |
 | 2026-11-28 | high | M4.3b Lean draft (BvasReach/M4/RunOrder.lean, 1,028 lines: RunEmb, `irunEmb_wqo` via Kruskal, replacement; amalgamation deferred): 24, then 1, then 0 errors | ~45,476 |
-| 2026-11-28 | high | M4.3c Lean draft (size-preserving `irun_amalgamation`). The prompt and output are in `maths-watcher/drafts/m43c/` on the dev box (`out.md`) | running at handover |
+| 2026-11-28 | high | M4.3c Lean draft (BvasReach/M4/Amalgamation.lean, 421 lines, `irun_amalgamation`). The first attempt hit the OpenAI usage limit; the re-run after the user reset it succeeded | ~37,069 |

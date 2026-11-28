@@ -20,3 +20,4 @@ import BvasReach.M4.Kruskal
 import BvasReach.M4.WSVAS
 import BvasReach.M4.MinkowskiWeyl
 import BvasReach.M4.RunOrder
+import BvasReach.M4.Amalgamation

@@ -32,3 +32,4 @@ import BvasReach
 #print axioms BvasReach.M4.closedLin_idempotent
 #print axioms BvasReach.M4.irunEmb_wqo
 #print axioms BvasReach.M4.replace_subrun_embedding
+#print axioms BvasReach.M4.irun_amalgamation
