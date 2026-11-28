@@ -27,7 +27,7 @@ for line in log.splitlines():
 errors = [d for d in diags if d['level'] == 'error']
 sorries = {}
 for d in diags:
-    if d['level'] == 'warning' and "declaration uses 'sorry'" in d['msg']:
+    if d['level'] == 'warning' and re.search(r"declaration uses ['`]sorry['`]", d['msg']):
         sorries[d['file']] = sorries.get(d['file'], 0) + 1
 other_build_errors = [l for l in log.splitlines() if l.startswith('error:') and not head.match(l)]
 
