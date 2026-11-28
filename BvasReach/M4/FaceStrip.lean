@@ -510,7 +510,9 @@ private theorem extract_of_gap_comparison
     · have hid : t - b = u + w - p := by
         calc
           t - b = u + ((s + p) - b) - p := by rw [htu]; abel
-          _ = u + w - p := by rw [← hbw]; abel
+          _ = u + w - p := by
+            have hbw' : b + w = s + p := hbw
+            rw [← hbw']; abel
       rw [hid]
       exact (groupHull Q).sub_mem
         ((groupHull Q).add_mem (mem_groupHull_of_mem hu) (mem_groupHull_of_mem hw))
