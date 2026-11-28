@@ -71,4 +71,4 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 | 2026-11-28 | high | M4.4a Lean draft (BvasReach/M4/Polyhedra.lean, 1,051 lines: RatCone wrappers, Lemma 6.6, lattice-relative version) | ~45,780 |
 | 2026-11-28 | high | M4.3a Lean draft (BvasReach/M4/Kruskal.lean, 411 lines: Kruskal's theorem for ranked binary trees): 2 errors (needed a transitivity hypothesis), axiom-clean | ~27,187 |
 | 2026-11-28 | high | M4.8a Lean draft (BvasReach/M4/WSVAS.lean, 1,077 lines: WSVAS, run embedding WQO via Higman, Appendix C amalgamation, pumping): 15 errors, fixed in 1 round | ~44,084 |
-| 2026-11-28 | high | M4.4b Lean draft (rational Farkas by Fourier–Motzkin, Minkowski–Weyl over ℚ, Gordan) | running |
+| 2026-11-28 | high | M4.4b Lean draft (BvasReach/M4/MinkowskiWeyl.lean, 1,133 lines: rational Farkas by Fourier–Motzkin, Minkowski–Weyl over ℚ, `fg_cone_closed`, Gordan, `closedLin_idempotent`) | ~40,115 |

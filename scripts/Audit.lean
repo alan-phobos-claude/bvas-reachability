@@ -27,3 +27,6 @@ import BvasReach
 #print axioms BvasReach.M4.BTree.wellQuasiOrdered_emb
 #print axioms BvasReach.M4.wrunEmb_wqo
 #print axioms BvasReach.M4.wrun_amalgamation
+#print axioms BvasReach.M4.fgCone_iff_finite_halfspaces
+#print axioms BvasReach.M4.fg_cone_closed
+#print axioms BvasReach.M4.closedLin_idempotent
