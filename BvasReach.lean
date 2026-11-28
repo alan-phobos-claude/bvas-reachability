@@ -21,3 +21,11 @@ import BvasReach.M4.WSVAS
 import BvasReach.M4.MinkowskiWeyl
 import BvasReach.M4.RunOrder
 import BvasReach.M4.Amalgamation
+import BvasReach.M4.Asymptotic
+import BvasReach.M4.Geometry.Interface
+import BvasReach.M4.Transformers
+import BvasReach.M4.SafeLin
+import BvasReach.M4.FaceStrip
+import BvasReach.M4.Witness
+import BvasReach.M4.MainTheorem
+import BvasReach.M4.Theorem33
