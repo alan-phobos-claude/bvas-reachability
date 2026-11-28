@@ -17,3 +17,6 @@ import BvasReach
 #print axioms BvasReach.Auto.equationDFA_correct
 #print axioms BvasReach.Auto.sourceDFA_correct
 #print axioms BvasReach.Auto.card_sourceState
+#print axioms BvasReach.Auto.small_bad
+#print axioms BvasReach.Search.smallCounterexample
+#print axioms BvasReach.reachability_decidable_of_theorem33

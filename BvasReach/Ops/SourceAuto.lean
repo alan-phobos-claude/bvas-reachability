@@ -22,7 +22,7 @@ namespace Auto
 open scoped BigOperators
 open Search
 
-theorem sum_fin_get {M : Type*} [AddCommMonoid M] (ps : List (List ℕ)) (f : List ℕ → M) :
+theorem sum_fin_get {β M : Type*} [AddCommMonoid M] (ps : List β) (f : β → M) :
     ∑ k : Fin ps.length, f (ps.get k) = (ps.map f).sum := by
   induction ps with
   | nil => simp

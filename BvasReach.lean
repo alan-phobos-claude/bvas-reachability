@@ -10,3 +10,6 @@ import BvasReach.Ops.Search
 import BvasReach.Ops.SearchSpec
 import BvasReach.Ops.Equation
 import BvasReach.Ops.SourceAuto
+import BvasReach.Ops.Membership
+import BvasReach.Ops.ShortWord
+import BvasReach.Ops.Small
