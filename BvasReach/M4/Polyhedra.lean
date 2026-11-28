@@ -119,7 +119,8 @@ instance : Min (RatCone d) where
         exact ⟨C.smul_mem ha hx.1, D.smul_mem ha hx.2⟩ }
 
 instance : SemilatticeInf (RatCone d) :=
-  { (inferInstance : PartialOrder (RatCone d)), (inferInstance : Min (RatCone d)) with
+  { (inferInstance : PartialOrder (RatCone d)) with
+    inf := fun C D => min C D
     inf_le_left := fun _ _ _ hx => hx.1
     inf_le_right := fun _ _ _ hx => hx.2
     le_inf := fun _ _ _ hCD hCE _ hx => ⟨hCD hx, hCE hx⟩ }
