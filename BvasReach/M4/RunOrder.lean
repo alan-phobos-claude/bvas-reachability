@@ -978,8 +978,8 @@ theorem replace_subrun_embedding_size
   obtain ⟨a, ha⟩ := nvec_exists_add hemb.1
   change x' = x + a at ha
   subst x'
+  change ∃ C : Context b x y, C.plug p = q at hsub
   obtain ⟨C, hC⟩ := hsub
-  change C.plug p = q at hC
   subst hC
   have hside : C.SideIn (Initial b) :=
     C.sideIn_of_leavesIn_plug p hq
