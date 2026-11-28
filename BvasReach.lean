@@ -5,3 +5,4 @@ import BvasReach.Invariant
 import BvasReach.Checker
 import BvasReach.Ops.Sum
 import BvasReach.Ops.Assemble
+import BvasReach.Ops.Coefficients

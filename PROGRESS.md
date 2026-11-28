@@ -31,7 +31,9 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - [x] M3.2b: **removed `shift`** (2026-11-28). `incl` and `shift` are folded into one `inclShift d r a b`, meaning "every w ∈ ℕ^d with w = v + r, for v ∈ ⟦a⟧, lies in ⟦b⟧". All four separator tests are instances of it. `Ops/Assemble.lean` defines `InclShiftDecider` and proves `reachability_decidable_of_decider : InclShiftDecider → Theorem33 → target`, axiom-clean.
 - [ ] M3.2c: build an `InclShiftDecider`, the only M3 work left. It decides the ∀∃ Presburger sentence `∀ λ, (b + Pλ + r ≥ 0) → ∃ μ, b + Pλ + r = b' + Qμ`, for one linear set of `a` against the union `b`, then over all linear sets of `a`.
   - **Candidate algorithms:** Cooper quantifier elimination on a small formula syntax; automata over LSB-first binary (Mathlib has DFA/NFA); or direct semilinear algorithms (Hilbert bases and complements).
-  - **Next step:** one high-effort Astra call to choose between them for *this* sentence shape. Codes are lists of `(base, periods)` over `List ℕ`, so the decider need not handle general formulas.
+  - **Chosen** (Astra, 2026-11-28; docs/M3.2c-plan.md): automata are used only inside the correctness proof, to get an explicit counterexample bound, and the decider is a bounded search over lists, so it's trivially Primrec. Estimated at 1.6k–2.8k lines.
+  - **Plan order:** (1) coefficients, (2) the bound and list primitives with their Primrec proofs, (3) binary encoding and scalar carry automata, (4) vector equation automata and membership projection, (5) the short-word theorem leading to `small_counterexample`, (6) bounded-search correctness and assembling `InclShiftDecider`.
+  - [ ] M3.2c.1: `BvasReach/Ops/Coefficients.lean` (`periodAt`, `evalLinear`, `vmax`, coefficient characterisations, `same_width_coefficients`). In CI.
 - [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
@@ -45,4 +47,5 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 | 2026-11-27 | high | Full M1 Lean draft (BvasReach/RE.lean, 733 lines) | ~87,905 |
 | 2026-11-27 | high | M3 design: semilinear / Presburger checker, saved as docs/M3-design.md | ~20,692 |
 | 2026-11-27 | high | M3.1 Lean draft (BvasReach/Checker.lean, on branch m3-checker, not yet compiled) | ~81,959 |
+| 2026-11-28 | high | M3.2c algorithm choice and plan, saved as docs/M3.2c-plan.md | ~75,599 |
 | 2026-11-27 | high | M4 plan from the full paper text, saved as docs/M4-plan.md | ~120,630 |
