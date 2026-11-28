@@ -27,8 +27,11 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - [x] M2: `Separators` interface and `reachability_decidable_of`
 - [x] M3: audit the pinned Mathlib (docs/M3-mathlib-audit.md), and refine `Separators` into `Checker` (M3) + `Theorem33` (M4)
 - [x] M3.1 (glue): `BvasReach/Checker.lean`. Codes are lists of linear sets; `SemilinearCode.represent` and `checkerOfOps` give `reachability_decidable_of_ops : SemilinearOps → Theorem33 → target`, axiom-clean. Astra's draft, fixed by Opus in 2 CI rounds (4 errors, then 0).: a Primcodable code type for semilinear subsets of ℕ^d (lists of linear sets), `denote`, `Checker.represent` from Mathlib's `IsSemilinearSet`, and `checkerOfOps : SemilinearOps → Checker`. `SemilinearOps` is the minimal interface of computable semilinear operations, as hypotheses.
-- [ ] M3.2a: `SemilinearOps.sum`. It's easy on linear-set lists: pairwise base sums and concatenated periods. Prove `sum_spec` and computability.
-- [ ] M3.2b: `SemilinearOps.shift`, an integer translate intersected with ℕ^d. This needs semilinear intersection with an integer-translated orthant, which is effective but nontrivial.
+- [x] M3.2a: `SemilinearOps.sum`. `BvasReach/Ops/Sum.lean` has `sumCode`, `sumCode_spec` and `computable_sumCode` (primitive recursive), axiom-clean, green on the first CI run.
+- [ ] M3.2b: `SemilinearOps.shift`, an integer translate intersected with ℕ^d.
+  - **Design note (2026-11-28):** computing an explicit code for `{w ∈ ℕ^d | toZ w - r ∈ I}` needs effective intersection with a translated orthant, which means Hilbert-basis or Presburger machinery.
+  - **Alternative:** since M3.2c (`incl`) needs a Presburger-strength decider anyway, consider changing the M3.1 interface so the checker never needs `shift` as a code. Replace `shift` and `incl` by one decision procedure for the needed Presburger sentences, such as `∀ v ∈ a, ∀ w : ℕ^d, toZ w = toZ v + r → w ∈ b`, over linear-set codes.
+  - **Decide this first.** It may remove `shift` altogether.
 - [ ] M3.2c: `SemilinearOps.incl`, inclusion of semilinear sets. This is the Presburger-strength core; choose the algorithm (Cooper, automata, or direct) first.
 - [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
