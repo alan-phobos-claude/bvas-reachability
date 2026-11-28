@@ -7,3 +7,5 @@ import BvasReach
 #print axioms BvasReach.reachability_decidable_of_checker
 #print axioms BvasReach.SemilinearCode.represent
 #print axioms BvasReach.reachability_decidable_of_ops
+#print axioms BvasReach.SemilinearCode.sumCode_spec
+#print axioms BvasReach.SemilinearCode.computable_sumCode
