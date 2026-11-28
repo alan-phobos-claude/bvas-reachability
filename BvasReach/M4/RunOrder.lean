@@ -266,7 +266,8 @@ theorem Derivation.erase_initializedTree
   | unary r hr ρ hw ih =>
       intro h
       simp only [Derivation.initializedTree, BTree.mapLabels,
-        forgetDecoration, Derivation.tree, ih]
+        forgetDecoration, Derivation.tree]
+      rw [ih h]
   | binary r hr ρ₁ ρ₂ hw ih₁ ih₂ =>
       intro h
       simp only [Derivation.initializedTree, BTree.mapLabels,
@@ -292,7 +293,7 @@ theorem subrun_trans : Transitive (@Subrun d b) := by
   obtain ⟨C, hC⟩ := hρσ
   obtain ⟨D, hD⟩ := hστ
   refine ⟨D.comp C, ?_⟩
-  rw [Context.plug_comp, hC, hD]
+  exact (Context.plug_comp D C ρ.2).trans (by rw [hC]; exact hD)
 
 theorem subrun_unary
     {v w : NVec d} {r : ZVec d}
@@ -473,9 +474,9 @@ theorem tree_emb_has_rootMatch (σ : Run b) :
           simp only [Run.tree, Derivation.tree] at h
           cases h with
           | leaf hac =>
-              change a = c at hac
-              subst a
-              exact ⟨_, subrun_refl _, .leaf c⟩
+              change x = c at hac
+              subst hac
+              exact ⟨_, subrun_refl _, .leaf _⟩
       | unary r hr p hw =>
           simp only [Run.tree, Derivation.tree] at h
           cases h
@@ -490,7 +491,7 @@ theorem tree_emb_has_rootMatch (σ : Run b) :
           simp only [Run.tree, Derivation.tree] at h
           cases h with
           | intoUnary h =>
-              obtain ⟨τ, hτ, hm⟩ := ih _ h
+              obtain ⟨τ, hτ, hm⟩ := ih ⟨x, .leaf x⟩ h
               exact ⟨τ, hτ.intoUnary, hm⟩
       | @unary v' w' r' hr' p hw' =>
           simp only [Run.tree, Derivation.tree] at h
@@ -502,13 +503,13 @@ theorem tree_emb_has_rootMatch (σ : Run b) :
               exact ⟨_, subrun_refl _,
                 .unary hl.1 ⟨hl.2.2, hc⟩⟩
           | intoUnary h =>
-              obtain ⟨τ, hτ, hm⟩ := ih _ h
+              obtain ⟨τ, hτ, hm⟩ := ih ⟨_, .unary r' hr' p hw'⟩ h
               exact ⟨τ, hτ.intoUnary, hm⟩
       | binary r' hr' p₁ p₂ hw' =>
           simp only [Run.tree, Derivation.tree] at h
           cases h with
           | intoUnary h =>
-              obtain ⟨τ, hτ, hm⟩ := ih _ h
+              obtain ⟨τ, hτ, hm⟩ := ih ⟨_, .binary r' hr' p₁ p₂ hw'⟩ h
               exact ⟨τ, hτ.intoUnary, hm⟩
   | @binary v₁ v₂ w r hr q₁ q₂ hw ih₁ ih₂ =>
       intro ρ h
@@ -518,19 +519,19 @@ theorem tree_emb_has_rootMatch (σ : Run b) :
           simp only [Run.tree, Derivation.tree] at h
           cases h with
           | intoLeft h =>
-              obtain ⟨τ, hτ, hm⟩ := ih₁ _ h
+              obtain ⟨τ, hτ, hm⟩ := ih₁ ⟨x, .leaf x⟩ h
               exact ⟨τ, hτ.intoLeft, hm⟩
           | intoRight h =>
-              obtain ⟨τ, hτ, hm⟩ := ih₂ _ h
+              obtain ⟨τ, hτ, hm⟩ := ih₂ ⟨x, .leaf x⟩ h
               exact ⟨τ, hτ.intoRight, hm⟩
       | unary r' hr' p hw' =>
           simp only [Run.tree, Derivation.tree] at h
           cases h with
           | intoLeft h =>
-              obtain ⟨τ, hτ, hm⟩ := ih₁ _ h
+              obtain ⟨τ, hτ, hm⟩ := ih₁ ⟨_, .unary r' hr' p hw'⟩ h
               exact ⟨τ, hτ.intoLeft, hm⟩
           | intoRight h =>
-              obtain ⟨τ, hτ, hm⟩ := ih₂ _ h
+              obtain ⟨τ, hτ, hm⟩ := ih₂ ⟨_, .unary r' hr' p hw'⟩ h
               exact ⟨τ, hτ.intoRight, hm⟩
       | @binary v₁' v₂' w' r' hr' p₁ p₂ hw' =>
           simp only [Run.tree, Derivation.tree] at h
@@ -544,10 +545,10 @@ theorem tree_emb_has_rootMatch (σ : Run b) :
                   ⟨hl.2.2.1, h₁⟩
                   ⟨hl.2.2.2, h₂⟩⟩
           | intoLeft h =>
-              obtain ⟨τ, hτ, hm⟩ := ih₁ _ h
+              obtain ⟨τ, hτ, hm⟩ := ih₁ ⟨_, .binary r' hr' p₁ p₂ hw'⟩ h
               exact ⟨τ, hτ.intoLeft, hm⟩
           | intoRight h =>
-              obtain ⟨τ, hτ, hm⟩ := ih₂ _ h
+              obtain ⟨τ, hτ, hm⟩ := ih₂ ⟨_, .binary r' hr' p₁ p₂ hw'⟩ h
               exact ⟨τ, hτ.intoRight, hm⟩
 
 theorem tree_emb_iff_rootMatch (ρ σ : Run b) :
@@ -639,6 +640,7 @@ private theorem cofinal_subsequence
 
 private theorem nat_sequenceWQO :
     SequenceWQO ((· ≤ ·) : ℕ → ℕ → Prop) := by
+  classical
   intro f
   have hmin :
       ∀ n, ∃ k, n ≤ k ∧ ∀ l, k ≤ l → f k ≤ f l := by
@@ -884,18 +886,13 @@ theorem Context.nodeCount_raise
     (C.raise a).nodeCount = C.nodeCount := by
   induction C with
   | hole =>
-      rfl
+      simp only [Context.raise, Context.nodeCount]
   | unary r hr C hw ih =>
-      change (C.raise a).nodeCount + 1 = C.nodeCount + 1
-      rw [ih]
+      simp only [Context.raise, Context.nodeCount, ih]
   | left r hr C σ hw ih =>
-      change (C.raise a).nodeCount + σ.size + 1 =
-        C.nodeCount + σ.size + 1
-      rw [ih]
+      simp only [Context.raise, Context.nodeCount, ih]
   | right r hr σ C hw ih =>
-      change σ.size + (C.raise a).nodeCount + 1 =
-        σ.size + C.nodeCount + 1
-      rw [ih]
+      simp only [Context.raise, Context.nodeCount, ih]
 
 /-! ## Context lifting and replacement
 
@@ -915,7 +912,7 @@ private theorem nvec_exists_add
     ∃ a : NVec d, y = x + a := by
   refine ⟨y - x, ?_⟩
   funext i
-  have hi := h i
+  have hi : x i ≤ y i := h i
   change y i = x i + (y i - x i)
   omega
 
@@ -931,14 +928,17 @@ theorem Context.plug_raise_embedding
       ⟨y + a, (C.raise a).plug σ⟩ := by
   induction C with
   | hole =>
-      exact h
+      simpa only [Context.raise, Context.plug] using h
   | unary r hr C hw ih =>
+      simp only [Context.raise, Context.plug]
       apply runEmb_of_rootMatch
       exact .unary (nvec_le_add _ _) ih
   | left r hr C τ hw ih =>
+      simp only [Context.raise, Context.plug]
       apply runEmb_of_rootMatch
       exact .binary (nvec_le_add _ _) ih (runEmb_refl _)
   | right r hr τ C hw ih =>
+      simp only [Context.raise, Context.plug]
       apply runEmb_of_rootMatch
       exact .binary (nvec_le_add _ _) (runEmb_refl _) ih
 
@@ -980,7 +980,7 @@ theorem replace_subrun_embedding_size
   subst x'
   obtain ⟨C, hC⟩ := hsub
   change C.plug p = q at hC
-  subst q
+  subst hC
   have hside : C.SideIn (Initial b) :=
     C.sideIn_of_leavesIn_plug p hq
   have hside' : (C.raise a).SideIn (Initial b) :=
