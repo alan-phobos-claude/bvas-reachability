@@ -30,3 +30,5 @@ import BvasReach
 #print axioms BvasReach.M4.fgCone_iff_finite_halfspaces
 #print axioms BvasReach.M4.fg_cone_closed
 #print axioms BvasReach.M4.closedLin_idempotent
+#print axioms BvasReach.M4.irunEmb_wqo
+#print axioms BvasReach.M4.replace_subrun_embedding
