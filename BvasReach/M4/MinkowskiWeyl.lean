@@ -141,10 +141,9 @@ theorem one_variable {R : Type u} [Fintype R]
       rcases Finset.mem_image.mp hu with ⟨p, hp, rfl⟩
       have hn' : a n < 0 := (Finset.mem_filter.mp hn).2
       have hp' : 0 < a p := (Finset.mem_filter.mp hp).2
-      apply (div_le_iff₀ hp').2
-      rw [div_mul_eq_mul_div]
-      -- CHECK: `div_le_iff_of_neg`.
-      apply (div_le_iff_of_neg hn').2
+      have hn'' : 0 < -a n := by linarith
+      rw [show b n / a n = (-b n) / (-a n) from (neg_div_neg_eq _ _).symm,
+        div_le_div_iff₀ hn'' hp']
       nlinarith [hpair n p hn' hp']
     by_cases hL : L.Nonempty
     · refine ⟨L.max' hL, ?_⟩
@@ -367,6 +366,7 @@ theorem rational_farkas (d : ℕ) :
         right
         refine ⟨fun i => if i = r then 1 else 0, ?_, ?_, ?_⟩
         · intro i
+          dsimp only
           split_ifs <;> norm_num
         · ext j
           exact Fin.elim0 j
@@ -386,11 +386,11 @@ theorem rational_farkas (d : ℕ) :
             (fun s _ => mul_nonneg (hy s) (fmWeight_nonneg a s r))
         · ext j
           refine Fin.cases ?_ (fun i => ?_) j
-          · change (∑ r, Y r * A r 0) = 0
+          · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]
             change (∑ r, (∑ s, y s * fmWeight a s r) * a r) = 0
             rw [mix_sum]
             simp
-          · change (∑ r, Y r * A r i.succ) = 0
+          · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]
             change
               (∑ r, (∑ s, y s * fmWeight a s r) * A r i.succ) = 0
             rw [mix_sum]
@@ -478,6 +478,7 @@ theorem mem_coneSpan_range_iff {I : Type*} [Fintype I]
     rintro _ ⟨j, rfl⟩
     refine ⟨fun i => if i = j then 1 else 0, ?_, ?_⟩
     · intro i
+      dsimp only
       split_ifs <;> norm_num
     · simp [ite_smul]
   constructor
@@ -825,7 +826,7 @@ theorem finite_integer_halfspaces_fg
     rw [hE x]
     constructor
     · intro hx i
-      exact hx (a i) (by rw [← ha]; exact ⟨i, rfl⟩)
+      exact hx (a i) (by rw [← Finset.mem_coe, ← ha]; exact ⟨i, rfl⟩)
     · intro hx e he
       have her : e ∈ Set.range a := by rw [ha]; exact he
       rcases her with ⟨i, rfl⟩
@@ -921,7 +922,8 @@ theorem fg_cone_closed {C : RatCone d} (hC : C.FG) :
       (C : Set (QVec d)) =
         ⋂ e ∈ E, {x : QVec d | 0 ≤ dotZQ e x} := by
     ext x
-    simpa only [Set.mem_iInter, Set.mem_setOf_eq] using hE x
+    simp only [Set.mem_iInter, Set.mem_setOf_eq, SetLike.mem_coe]
+    exact hE x
   rw [hset]
   apply isClosed_iInter
   intro e
@@ -964,7 +966,7 @@ theorem subgroup_generators (G : AddSubgroup (ZVec d)) :
         exact G.zsmul_mem hz n }
   -- CHECK: `Submodule.fg_of_noetherian` and the inferred Noetherian
   -- instance for the finite product `Fin d → ℤ`.
-  have hL : L.FG := Submodule.fg_of_noetherian L
+  have hL : L.FG := IsNoetherian.noetherian L
   rcases hL with ⟨s, hs⟩
   have hs' : Submodule.span ℤ (s : Set (ZVec d)) = L := by
     first
@@ -972,7 +974,7 @@ theorem subgroup_generators (G : AddSubgroup (ZVec d)) :
     | exact hs.symm
   have hclosure : AddSubgroup.closure (s : Set (ZVec d)) = G := by
     apply le_antisymm
-    · apply AddSubgroup.closure_le.2
+    · apply (AddSubgroup.closure_le _).2
       intro z hz
       change z ∈ L
       rw [← hs']
@@ -1031,7 +1033,7 @@ theorem integer_halfspace_presentation
   constructor
   · intro hx i
     apply hx
-    rw [← ha]
+    rw [← Finset.mem_coe, ← ha]
     exact ⟨i, rfl⟩
   · intro hx e he
     have he' : e ∈ Set.range a := by rw [ha]; exact he
@@ -1089,7 +1091,7 @@ theorem closedLin_idempotent (P : AddSubmonoid (ZVec d)) :
     -- CHECK: the omitted definition of `groupHull` is subgroup closure.
     change
       AddSubgroup.closure (closedLin P : Set (ZVec d)) ≤ groupHull P
-    apply AddSubgroup.closure_le.2
+    apply (AddSubgroup.closure_le _).2
     intro z hz
     exact ((mem_closedLin P z).1 hz).1
   have hcone :
@@ -1122,6 +1124,7 @@ theorem closedLin_eq_lin_of_fg
   have hclosed := fg_cone_closed (coneOf_fg hP)
   ext z
   rw [mem_closedLin, mem_lin, hclosed.closure_eq]
+  simp only [SetLike.mem_coe]
 
 theorem fg_full_iff_closedLin_eq
     {P : AddSubmonoid (ZVec d)} (hP : P.FG) :
