@@ -4,12 +4,10 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 
 ## Working protocol
 
-1. **Pick a task.** Take the first unchecked task under *Next tasks*.
-2. **Write and push.** Write the Lean in small, compiling steps, and push to a branch (or `main` for small, safe steps). Builds run in CI, never on the development box, because the statement imports all of Mathlib.
-3. **Read the results.** Use `gh run view --log-failed` for errors. The run summary shows the axiom audit.
-4. **When stuck,** after about 3 CI iterations on the same goal, spend one **medium-effort** Astra call on it.
-5. **Use Astra sparingly.** Spend high-effort calls only on a new milestone's plan. Keep to about 3–4 Astra calls a day, and log each one below.
-6. **Log and continue.** Update this file (done, next, blockers) before stopping.
+Astra (GPT-6.x via the Codex CLI) drafts whole modules from inlined briefs; Claude compiles and fixes them in CI
+(1–3 rounds is typical) and keeps this file current. All builds run on GitHub Actions, never on the development
+box; the job summary and the `ci-report` artifact list errors, sorries per file and the axiom audit. The
+operational details (scheduling, quotas, helper scripts) live in the private ops repo.
 
 ## Status
 
@@ -19,7 +17,6 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - **M3.1:** **done**. The target now follows from `SemilinearOps` (three computable operations: `incl`, `shift`, `sum`) plus `Theorem33`.
 - **M3/M4 interface:** **done** (`BvasReach/Invariant.lean`). `IsInductive`, `mem_of_reachable` (soundness), `Theorem33` (M4, stated with Mathlib's `IsSemilinearSet`), `Checker` (M3), and `reachability_decidable_of_checker : Checker → Theorem33 → target` are all axiom-clean.
 - **M3** (checker): **done** (2026-11-28). `BvasReach.reachability_decidable_of_theorem33 : Theorem33 → <the formal-conjectures target>`, axiom-clean. The decider is a primitive-recursive bounded search, and its bound comes from automata (`Ops/*.lean`, about 1.7k lines). **Only M4 (Theorem 3.3) remains.**
-- **M3** (checker): Mathlib already has semilinear sets, Presburger syntax and Ginsburg–Spanier definability (docs/M3-mathlib-audit.md), but no decision procedure. M3 therefore means: Presburger formulas as codes, plus a computable, correct decision procedure for Presburger sentences over ℕ, which is Mathlib's own TODO. Astra's original design is in docs/M3-design.md.
 
 ## Next tasks
 
@@ -30,7 +27,7 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - [x] M3.1 (glue): `BvasReach/Checker.lean`. Codes are lists of linear sets; `SemilinearCode.represent` and `checkerOfOps` give `reachability_decidable_of_ops : SemilinearOps → Theorem33 → target`, axiom-clean. Astra's draft, fixed by Opus in 2 CI rounds (4 errors, then 0).: a Primcodable code type for semilinear subsets of ℕ^d (lists of linear sets), `denote`, `Checker.represent` from Mathlib's `IsSemilinearSet`, and `checkerOfOps : SemilinearOps → Checker`. `SemilinearOps` is the minimal interface of computable semilinear operations, as hypotheses.
 - [x] M3.2a: `SemilinearOps.sum`. `BvasReach/Ops/Sum.lean` has `sumCode`, `sumCode_spec` and `computable_sumCode` (primitive recursive), axiom-clean, green on the first CI run.
 - [x] M3.2b: **removed `shift`** (2026-11-28). `incl` and `shift` are folded into one `inclShift d r a b`, meaning "every w ∈ ℕ^d with w = v + r, for v ∈ ⟦a⟧, lies in ⟦b⟧". All four separator tests are instances of it. `Ops/Assemble.lean` defines `InclShiftDecider` and proves `reachability_decidable_of_decider : InclShiftDecider → Theorem33 → target`, axiom-clean.
-- [ ] M3.2c: build an `InclShiftDecider`, the only M3 work left. It decides the ∀∃ Presburger sentence `∀ λ, (b + Pλ + r ≥ 0) → ∃ μ, b + Pλ + r = b' + Qμ`, for one linear set of `a` against the union `b`, then over all linear sets of `a`.
+- [x] M3.2c: build an `InclShiftDecider`, the only M3 work left. It decides the ∀∃ Presburger sentence `∀ λ, (b + Pλ + r ≥ 0) → ∃ μ, b + Pλ + r = b' + Qμ`, for one linear set of `a` against the union `b`, then over all linear sets of `a`.
   - **Candidate algorithms:** Cooper quantifier elimination on a small formula syntax; automata over LSB-first binary (Mathlib has DFA/NFA); or direct semilinear algorithms (Hilbert bases and complements).
   - **Chosen** (Astra, 2026-11-28; docs/M3.2c-plan.md): automata are used only inside the correctness proof, to get an explicit counterexample bound, and the decider is a bounded search over lists, so it's trivially Primrec. Estimated at 1.6k–2.8k lines.
   - **Plan order:** (1) coefficients, (2) the bound and list primitives with their Primrec proofs, (3) binary encoding and scalar carry automata, (4) vector equation automata and membership projection, (5) the short-word theorem leading to `small_counterexample`, (6) bounded-search correctness and assembling `InclShiftDecider`.
@@ -49,30 +46,10 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
   - [x] M4.3a: `BvasReach/M4/Kruskal.lean`: Kruskal's tree theorem for ranked, ordered labelled trees with arity ≤ 2 (`BTree.wellQuasiOrdered_emb`, for a transitive WQO label relation), plus a transfer lemma. Not in Mathlib; uses Mathlib's minimal-bad-sequence machinery. Axiom-clean.
   - [x] M4.3b: `BvasReach/M4/RunOrder.lean` (1.0k lines): decorations (including initial leaves, the risk 5.3 repair), `Subrun` via explicit contexts, `RunEmb`/`IRunEmb` (equal arity and rule, both target comparisons), reflexive and transitive, **`irunEmb_wqo`** (Kruskal transfer), and **`replace_subrun_embedding`**, with a node-count identity (`replace_subrun_embedding_size`). Astra draft: 24 errors, then 1, then 0 (3 CI rounds); axiom-clean.
   - [x] M4.3c: `BvasReach/M4/Amalgamation.lean` (~430 lines): **size-preserving amalgamation** `irun_amalgamation` / `irun_amalgamation_size` (targets *and* node counts), as required by docs/M4.6-plan.md. Astra draft: 2 errors, then 1, then 0 (3 CI rounds); axiom-clean. **M4.3 is complete.**
-  - [ ] **Next (pick one): M4.5** (asymptotic definability, linearisation, centers; plan §M4.5) **or M4.7** (transformers, directed initialized runs). Both depend only on finished modules plus M4.6 for parts of M4.7. Then start the M4.6 programme (docs/M4.6-plan.md §5, first sub-milestone M4.6.1).
+  - [ ] **Next: the M4 skeleton** (Astra job `m4-skeleton`, queued 2026-11-28). Every remaining M4 statement (M4.5, M4.6.x, M4.7, M4.9–M4.13) as a real definition or a `sorry`'d theorem, plus `BvasReach.M4.theorem33 : Theorem33` assembled from them. After that, each task is "remove the sorries in file X", drafted in parallel from fixed interfaces; CI's summary counts what is left.
+  - [ ] Then fill the skeleton. Earlier candidates: **M4.5** (asymptotic definability, linearisation, centers; plan §M4.5) **or M4.7** (transformers, directed initialized runs). Both depend only on finished modules plus M4.6 for parts of M4.7. Then start the M4.6 programme (docs/M4.6-plan.md §5, first sub-milestone M4.6.1).
   - [x] M4.8a: `BvasReach/M4/WSVAS.lean` (1.08k lines): `WSVAS`, `WRun`, the `ListEmbedding` ↔ Mathlib `SublistForall₂` adapter, **`wrunEmb_wqo`** (Corollary C.2, via Higman), **`wrun_amalgamation`** (Appendix C) and `wrun_pump`. Astra draft: 15 errors, then 0 (2 CI rounds); axiom-clean.
   - [x] M4.4b: `BvasReach/M4/MinkowskiWeyl.lean` (1.1k lines): **rational Farkas by Fourier–Motzkin** (`rational_farkas`, `rational_cone_farkas`), **Minkowski–Weyl over ℚ** (`fgCone_iff_finite_halfspaces`, with integer normals), `fg_cone_closed`, Gordan (`latticeConeIntersection` FG), `closedLin_idempotent`, `closedLin_eq_lin_of_fg`, `fg_full_iff_closedLin_eq`. Astra draft: 15 errors, then 1, then 0 (3 CI rounds); axiom-clean. **M4.4 is now complete** except anything M4.5/M4.10 turn out to need.
   - [ ] M4.6: plan in docs/M4.6-plan.md. It recommends Leroux 2012 §§4–6 (transformers) for the VAS geometry, plus the FoSSaCS 2026 BVAS→VASS-section reduction. It flags a repair to Lemma 4.6 (carry the semilinear mask through) and that M4.3's amalgamation must also preserve run size.
-- [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
-## Astra calls
-
-| Date (UTC) | Effort | Purpose | Tokens |
-|---|---|---|---|
-| 2026-11-27 | high | Rank applied candidates; chose BVAS (top impact, months-scale) | ~86k |
-| 2026-11-27 | high | M1 plan (reachability r.e.), saved as docs/M1-plan.md | ~15,552 |
-| 2026-11-27 | medium | Quick review of open-math-agents PR #11013 (unrelated to BVAS) | ~5,753 |
-| 2026-11-27 | high | Full M1 Lean draft (BvasReach/RE.lean, 733 lines) | ~87,905 |
-| 2026-11-27 | high | M3 design: semilinear / Presburger checker, saved as docs/M3-design.md | ~20,692 |
-| 2026-11-27 | high | M3.1 Lean draft (BvasReach/Checker.lean, on branch m3-checker, not yet compiled) | ~81,959 |
-| 2026-11-28 | high | M3.2c algorithm choice and plan, saved as docs/M3.2c-plan.md | ~75,599 |
-| 2026-11-27 | high | M4 plan from the full paper text, saved as docs/M4-plan.md | ~120,630 |
-| 2026-11-28 | high | M4.1 Lean draft (BvasReach/M4/Periodic.lean, 857 lines): **2 errors on first compile**, fixed by Opus; Lemma 2.1 axiom-clean | ~50,146 |
-| 2026-11-28 | high | M4.2 Lean draft (BvasReach/M4/Runs.lean, 1,410 lines: runs, `reachable_iff_irun`, attractors, Lemma 3.7): **7 errors**, fixed in 1 CI round | ~44,747 |
-| 2026-11-28 | high | M4.6 audited decomposition plan (web-checked sources), saved as docs/M4.6-plan.md: Leroux 2012 transformer route (no KLM); 15.9k–31.1k lines | ~186,684 |
-| 2026-11-28 | high | M4.4a Lean draft (BvasReach/M4/Polyhedra.lean, 1,051 lines: RatCone wrappers, Lemma 6.6, lattice-relative version) | ~45,780 |
-| 2026-11-28 | high | M4.3a Lean draft (BvasReach/M4/Kruskal.lean, 411 lines: Kruskal's theorem for ranked binary trees): 2 errors (needed a transitivity hypothesis), axiom-clean | ~27,187 |
-| 2026-11-28 | high | M4.8a Lean draft (BvasReach/M4/WSVAS.lean, 1,077 lines: WSVAS, run embedding WQO via Higman, Appendix C amalgamation, pumping): 15 errors, fixed in 1 round | ~44,084 |
-| 2026-11-28 | high | M4.4b Lean draft (BvasReach/M4/MinkowskiWeyl.lean, 1,133 lines: rational Farkas by Fourier–Motzkin, Minkowski–Weyl over ℚ, `fg_cone_closed`, Gordan, `closedLin_idempotent`): 15 errors, then 1, then 0 | ~40,115 |
-| 2026-11-28 | high | M4.3b Lean draft (BvasReach/M4/RunOrder.lean, 1,028 lines: RunEmb, `irunEmb_wqo` via Kruskal, replacement; amalgamation deferred): 24, then 1, then 0 errors | ~45,476 |
-| 2026-11-28 | high | M4.3c Lean draft (BvasReach/M4/Amalgamation.lean, 421 lines, `irun_amalgamation`). The first attempt hit the OpenAI usage limit; the re-run after the user reset it succeeded | ~37,069; 2, then 1, then 0 errors |
+The Astra call log is in `docs/astra-log.md`.

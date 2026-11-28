@@ -22,10 +22,27 @@ jobs:
         with:
           auto-config: false
           use-mathlib-cache: true
-          build: true
-      - name: Axiom audit
-        run: lake env lean scripts/Audit.lean 2>&1 | tee audit.txt
-      - name: Summary
-        if: always()
+          build: false
+      - name: Build
+        id: build
         run: |
-          { echo '### Axiom audit'; echo '```'; cat audit.txt 2>/dev/null || echo '(no audit output)'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          lake build 2>&1 | tee build.log
+      - name: Axiom audit
+        if: steps.build.outcome == 'success'
+        run: |
+          set -o pipefail
+          lake env lean scripts/Audit.lean 2>&1 | tee audit.txt
+      - name: Report (errors, sorries, audit, gate)
+        if: always()
+        run: python3 scripts/ci_report.py build.log audit.txt > /dev/null; cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Gate (top theorem free of sorryAx)
+        if: steps.build.outcome == 'success'
+        run: python3 scripts/ci_report.py build.log audit.txt > /dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-report
+          path: |
+            report.md
+            report.json

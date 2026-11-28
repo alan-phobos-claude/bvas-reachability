@@ -16,7 +16,7 @@ These are collected from the sessions of 2026-11-27 and 2026-11-28, which covere
 
   Tell it "`-- CHECK:` before uncertain names" and "if the scope is too large, deliver the first items completely".
   - **Elided definitions cause errors.** When definition bodies were elided, the draft guessed them wrong (`groupHull`, `RatCone.FG`), so inline definitions in full.
-- **Check locally when you can.** A module that imports only `Mathlib.*` (not `FormalConjecturesUtil`, which pulls in all of Mathlib) can be checked on the small dev box. It takes about 3 minutes to set up and about 1.2 GB (`lefttosolve/state/lc-setup.sh`). Then run `systemd-run --user --scope -p MemoryMax=1800M lake env lean File.lean`. This was much faster than 4-minute CI rounds for Search, Equation, SourceAuto, Membership, ShortWord, Periodic and Kruskal.
+- **Check locally when you can.** A module that imports only `Mathlib.*` (not `FormalConjecturesUtil`, which pulls in all of Mathlib) can be checked on the small dev box. It takes about 3 minutes to set up and about 1.2 GB (`just lc <file>` in the private ops repo). Then run `systemd-run --user --scope -p MemoryMax=1800M lake env lean File.lean`. This was much faster than 4-minute CI rounds for Search, Equation, SourceAuto, Membership, ShortWord, Periodic and Kruskal.
 - **CI-only modules:** anything importing `BvasReach.Invariant` or `Checker`, or importing `Mathlib`/`Mathlib.Tactic` wholesale.
 - **Reading CI errors:** strip the log prefix with `gh run view <id> --log-failed | cut -f3- | sed 's/^[0-9T:.Z-]* //'`, then `grep -A25 '^error: .*BvasReach'`.
 - **Run independent drafts in parallel.** Two Astra calls at once work fine.

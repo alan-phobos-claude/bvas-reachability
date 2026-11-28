@@ -1,0 +1,24 @@
+# Astra (Codex) calls
+
+Every Astra call, with its purpose and tokens. Newest last.
+
+
+| Date (UTC) | Effort | Purpose | Tokens |
+|---|---|---|---|
+| 2026-11-27 | high | Rank applied candidates; chose BVAS (top impact, months-scale) | ~86k |
+| 2026-11-27 | high | M1 plan (reachability r.e.), saved as docs/M1-plan.md | ~15,552 |
+| 2026-11-27 | medium | Quick review of open-math-agents PR #11013 (unrelated to BVAS) | ~5,753 |
+| 2026-11-27 | high | Full M1 Lean draft (BvasReach/RE.lean, 733 lines) | ~87,905 |
+| 2026-11-27 | high | M3 design: semilinear / Presburger checker, saved as docs/M3-design.md | ~20,692 |
+| 2026-11-27 | high | M3.1 Lean draft (BvasReach/Checker.lean, on branch m3-checker, not yet compiled) | ~81,959 |
+| 2026-11-28 | high | M3.2c algorithm choice and plan, saved as docs/M3.2c-plan.md | ~75,599 |
+| 2026-11-27 | high | M4 plan from the full paper text, saved as docs/M4-plan.md | ~120,630 |
+| 2026-11-28 | high | M4.1 Lean draft (BvasReach/M4/Periodic.lean, 857 lines): **2 errors on first compile**, fixed by Opus; Lemma 2.1 axiom-clean | ~50,146 |
+| 2026-11-28 | high | M4.2 Lean draft (BvasReach/M4/Runs.lean, 1,410 lines: runs, `reachable_iff_irun`, attractors, Lemma 3.7): **7 errors**, fixed in 1 CI round | ~44,747 |
+| 2026-11-28 | high | M4.6 audited decomposition plan (web-checked sources), saved as docs/M4.6-plan.md: Leroux 2012 transformer route (no KLM); 15.9k–31.1k lines | ~186,684 |
+| 2026-11-28 | high | M4.4a Lean draft (BvasReach/M4/Polyhedra.lean, 1,051 lines: RatCone wrappers, Lemma 6.6, lattice-relative version) | ~45,780 |
+| 2026-11-28 | high | M4.3a Lean draft (BvasReach/M4/Kruskal.lean, 411 lines: Kruskal's theorem for ranked binary trees): 2 errors (needed a transitivity hypothesis), axiom-clean | ~27,187 |
+| 2026-11-28 | high | M4.8a Lean draft (BvasReach/M4/WSVAS.lean, 1,077 lines: WSVAS, run embedding WQO via Higman, Appendix C amalgamation, pumping): 15 errors, fixed in 1 round | ~44,084 |
+| 2026-11-28 | high | M4.4b Lean draft (BvasReach/M4/MinkowskiWeyl.lean, 1,133 lines: rational Farkas by Fourier–Motzkin, Minkowski–Weyl over ℚ, `fg_cone_closed`, Gordan, `closedLin_idempotent`): 15 errors, then 1, then 0 | ~40,115 |
+| 2026-11-28 | high | M4.3b Lean draft (BvasReach/M4/RunOrder.lean, 1,028 lines: RunEmb, `irunEmb_wqo` via Kruskal, replacement; amalgamation deferred): 24, then 1, then 0 errors | ~45,476 |
+| 2026-11-28 | high | M4.3c Lean draft (BvasReach/M4/Amalgamation.lean, 421 lines, `irun_amalgamation`). The first attempt hit the OpenAI usage limit; the re-run after the user reset it succeeded | ~37,069; 2, then 1, then 0 errors |
