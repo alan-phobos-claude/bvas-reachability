@@ -18,7 +18,7 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - **M2** (reduction): **done.** `BvasReach.reachability_decidable_of : Separators → <the formal-conjectures target>`, axiom-clean. So the whole remaining gap is to construct one `Separators`: M3 for the computable checker, M4 for completeness via Theorem 3.3.
 - **M3.1:** **done**. The target now follows from `SemilinearOps` (three computable operations: `incl`, `shift`, `sum`) plus `Theorem33`.
 - **M3/M4 interface:** **done** (`BvasReach/Invariant.lean`). `IsInductive`, `mem_of_reachable` (soundness), `Theorem33` (M4, stated with Mathlib's `IsSemilinearSet`), `Checker` (M3), and `reachability_decidable_of_checker : Checker → Theorem33 → target` are all axiom-clean.
-- **M3.2c** (decider): the bounded search and its correctness are done; only `SmallCounterexample` (the automata bound) remains, about 1–2k lines (M3.2c.3–5).
+- **M3** (checker): **done** (2026-11-28). `BvasReach.reachability_decidable_of_theorem33 : Theorem33 → <the formal-conjectures target>`, axiom-clean. The decider is a primitive-recursive bounded search, and its bound comes from automata (`Ops/*.lean`, about 1.3k lines). **Only M4 (Theorem 3.3) remains.**
 - **M3** (checker): Mathlib already has semilinear sets, Presburger syntax and Ginsburg–Spanier definability (docs/M3-mathlib-audit.md), but no decision procedure. M3 therefore means: Presburger formulas as codes, plus a computable, correct decision procedure for Presburger sentences over ℕ, which is Mathlib's own TODO. Astra's original design is in docs/M3-design.md.
 
 ## Next tasks
@@ -37,9 +37,11 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
   - [x] M3.2c.1: `BvasReach/Ops/Coefficients.lean` (`periodAt`, `evalLinear`, `vmax`, `dropZero`, coefficient characterisations, `same_width_coefficients`). Axiom-clean, green on the first CI run.
   - [x] M3.2c.2: `BvasReach/Ops/Search.lean` (the executable bounded search `inclShiftSearch`, `box`, the explicit bound `2^(S·2^T)`, integer adapters, all `Primrec` jointly in `d`; list-level specs) and `Ops/SearchSpec.lean` (`inclShiftSearch_spec`: the search is correct given `SmallCounterexample`; `reachability_decidable_of_small : SmallCounterexample → Theorem33 → target`). Axiom-clean, green on the first CI run (46118743325). Search.lean only imports `Mathlib.Computability`, so it was checked locally first (recipe: `state/lc-setup.sh` in maths-watcher).
   - **M3 is now exactly one `Prop`: `Search.SmallCounterexample`** (a counterexample to the inclusion for linear set `l` can be shrunk below `bound d r l b`).
-  - [ ] M3.2c.3: binary words and scalar carry automata (plan §2.2–2.3; §3 "Binary words", "Equation automata"). LSB-first words over `Fin n → Bool`, `val`, length-`t` encodings of tuples `< 2^t`; the carry DFA for `k + Σ a_j x_j = 0` with `2H+2` states and its correctness by induction on the word.
-  - [ ] M3.2c.4: vector equation automata (products) and same-width membership projection (plan §2.4).
-  - [ ] M3.2c.5: short-word theorem and state counting, proving `SmallCounterexample` (plan §2.5–2.6). Check that the state counts match `stateBound`/`rhsStateBound` in `Ops/Search.lean`.
+  - [x] M3.2c.3: `Ops/Equation.lean`: LSB-first binary words over any finite track type, the carry DFA for `k + Σ a_j x_j = 0` (`2H+2` states, `equationDFA_correct`), and finite product DFAs. `Ops/SourceAuto.lean`: the source-equation automaton over tracks `Fin n ⊕ Fin d`, with exactly `stateBound d r l` states.
+  - [x] M3.2c.4: `Ops/Membership.lean`: projection of a DFA to an NFA, `same_width_pure`, `memberNFA_correct` (exact membership, no padding).
+  - [x] M3.2c.5: `Ops/ShortWord.lean`: the counterexample DFA (`badDFA`, states `stateBound · 2^rhsStateBound`), short words via Mathlib's pumping lemma, and `small_bad`. `Ops/Small.lean`: `Search.smallCounterexample`, `Search.inclShiftDecider`, and **`reachability_decidable_of_theorem33 : Theorem33 → target`**.
+  - All of M3.2c.3–5 was written in one session (2026-11-28). The modules were checked locally first (they import only `Mathlib.Computability`), then CI went green on the first run each time (46127762145, 46128218940). Axiom-clean.
+- [x] **M3 is complete.** Only M4 (Theorem 3.3) remains.
 - [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
