@@ -389,7 +389,16 @@ theorem rational_farkas (d : ℕ) :
           · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]
             change (∑ r, (∑ s, y s * fmWeight a s r) * a r) = 0
             rw [mix_sum]
-            simp
+            simp only [Fintype.sum_sum_type]
+            have h1 : ∀ x : {r : R // a r = 0}, y (Sum.inl x) * a ↑x = 0 := by
+              intro x
+              rw [x.2, mul_zero]
+            have h2 : ∀ x : {r : R // a r < 0} × {r : R // 0 < a r},
+                y (Sum.inr x) * (A (↑x.2) 0 * a ↑x.1 - A (↑x.1) 0 * a ↑x.2) = 0 := by
+              intro x
+              change y (Sum.inr x) * (a ↑x.2 * a ↑x.1 - a ↑x.1 * a ↑x.2) = 0
+              ring
+            simp [h1, h2]
           · simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Pi.zero_apply]
             change
               (∑ r, (∑ s, y s * fmWeight a s r) * A r i.succ) = 0
