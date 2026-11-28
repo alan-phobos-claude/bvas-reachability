@@ -42,7 +42,11 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
   - [x] M3.2c.5: `Ops/ShortWord.lean`: the counterexample DFA (`badDFA`, states `stateBound · 2^rhsStateBound`), short words via Mathlib's pumping lemma, and `small_bad`. `Ops/Small.lean`: `Search.smallCounterexample`, `Search.inclShiftDecider`, and **`reachability_decidable_of_theorem33 : Theorem33 → target`**.
   - All of M3.2c.3–5 was written in one session (2026-11-28). The modules were checked locally first (they import only `Mathlib.Computability`), then CI went green on the first run each time (46127762145, 46128218940). Axiom-clean.
 - [x] **M3 is complete.** Only M4 (Theorem 3.3) remains.
-- [ ] M4: plan in docs/M4-plan.md. Review it, then start the first self-contained sub-milestone M4.1 it recommends.
+- [ ] M4: plan in docs/M4-plan.md (13 modules, 43k–90k lines).
+  - [x] M4.1: `BvasReach/M4/Periodic.lean`, Lemma 2.1 (`periodic_fg_iff_wqo`, all `d`) plus the cylindric API (`finitaryCylindric_iff_wqo`, `finitaryCylindric_of_subset`, `FinitaryCylindric.isSemilinearSet` over ℤ^d and ℕ^d). Astra draft, 2 fixes, axiom-clean (checked locally; imports only Mathlib).
+  - [ ] M4.2: `BvasReach/M4/Runs.lean` (Astra draft), compiling in CI (branch `m4-start`).
+  - [ ] M4.4a: Astra draft in progress (cones/`lin`/`closedLin` wrappers, Lemma 6.6, lattice-relative 6.6).
+  - [ ] M4.6: Astra decomposition plan in progress, to be saved as docs/M4.6-plan.md.
 - [ ] M4: Astra plan for the paper's core (high effort), from the PDF text
 
 ## Astra calls
@@ -57,3 +61,7 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 | 2026-11-27 | high | M3.1 Lean draft (BvasReach/Checker.lean, on branch m3-checker, not yet compiled) | ~81,959 |
 | 2026-11-28 | high | M3.2c algorithm choice and plan, saved as docs/M3.2c-plan.md | ~75,599 |
 | 2026-11-27 | high | M4 plan from the full paper text, saved as docs/M4-plan.md | ~120,630 |
+| 2026-11-28 | high | M4.1 Lean draft (BvasReach/M4/Periodic.lean, 857 lines): **2 errors on first compile**, fixed by Opus; Lemma 2.1 axiom-clean | ~50,146 |
+| 2026-11-28 | high | M4.2 Lean draft (BvasReach/M4/Runs.lean, 1,410 lines: runs, `reachable_iff_irun`, attractors, Lemma 3.7) | ~44,747 |
+| 2026-11-28 | high | M4.6 audited decomposition plan (external almost-semilinear theorem) | running |
+| 2026-11-28 | high | M4.4a Lean draft (RatCone wrappers, Lemma 6.6 integer polyhedra, lattice-relative version) | running |

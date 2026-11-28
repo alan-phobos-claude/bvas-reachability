@@ -241,7 +241,7 @@ theorem oneSource_iff_split (X I : Set (NVec d))
             have hh : c = a ∧ cs = pre ++ x :: post :=
               List.cons.inj heq
             rcases hh with ⟨rfl, htail⟩
-            obtain ⟨ha, hpre'⟩ := (leavesIn_cons I a pre).mp hpre
+            obtain ⟨ha, hpre'⟩ := (leavesIn_cons I _ pre).mp hpre
             exact Or.inr
               ⟨ha, ih.mpr ⟨pre, x, post, htail, hx, hpre', hpost⟩⟩
 
@@ -555,7 +555,7 @@ private theorem split_list_lengths {α : Type*} (m n : ℕ)
   | succ m ih =>
       cases xs with
       | nil =>
-          simp at h
+          exact absurd h (by simp only [List.length_nil]; omega)
       | cons x xs =>
           have ht : xs.length = m + n := by
             simp only [List.length_cons] at h
@@ -604,9 +604,9 @@ theorem Derivation.raise_leaves {x : NVec d} (ρ : Derivation b x) :
           have ht : xs = [] := by
             simpa [Derivation.src] using hlen
           subst xs
-          simpa [Derivation.src] using
-            (show ∃ σ : Derivation b (c + a), σ.src = [c + a] from
-              ⟨.leaf (c + a), rfl⟩)
+          have hs : c + [a].sum = c + a := by simp
+          rw [hs]
+          exact ⟨.leaf (c + a), by simp [Derivation.src]⟩
   | @unary v w r hr ρ hw ih =>
       intro xs hlen
       obtain ⟨σ, hσ⟩ := ih xs hlen
@@ -770,7 +770,7 @@ theorem reachAll_idempotent :
       exact ⟨σ, hσ, fun h => False.elim h⟩
     obtain ⟨σ, hσ, _⟩ := ρ.substitute hrep
     exact ⟨σ, hσ⟩
-  · exact reachAll_mono (subset_reachAll b X)
+  · exact fun h => reachAll_mono (subset_reachAll b X) h
 
 @[simp]
 theorem reachAll_reachSet :
@@ -841,7 +841,7 @@ theorem reachMany_reachSet_eq :
           fun hx => False.elim (hX hx)⟩
     obtain ⟨σ, hσ, hmark⟩ := ρ.substitute hrep
     exact ⟨σ, hσ, hmark hm⟩
-  · exact reachMany_mono (fun _ h => h) initial_subset_reachSet
+  · exact fun h => reachMany_mono (fun _ h => h) initial_subset_reachSet h
 
 end ReachabilitySets
 
@@ -1120,7 +1120,7 @@ theorem reachOne_reachSet_eq {X : Set (NVec d)} :
     obtain ⟨x, hx, C, hC⟩ := reachOne_iff_context.mp hy
     obtain ⟨D, hD⟩ := C.substituteSides hC
     exact reachOne_iff_context.mpr ⟨x, hx, D, hD⟩
-  · exact reachOne_mono (fun _ h => h) initial_subset_reachSet
+  · exact fun h => reachOne_mono (fun _ h => h) initial_subset_reachSet h
 
 end Contexts
 
@@ -1337,7 +1337,14 @@ theorem mem_image_union_negative_iff
   change
     ((∃ w, w ∈ I ∧ BvasReach.toZ w = z) ∨ ¬ 0 ≤ z) ↔
       (0 ≤ z → ∃ w, w ∈ I ∧ BvasReach.toZ w = z)
-  tauto
+  constructor
+  · rintro (h | h) hz
+    · exact h
+    · exact absurd hz h
+  · intro h
+    by_cases hz : 0 ≤ z
+    · exact Or.inl (h hz)
+    · exact Or.inr hz
 
 /-- At a natural-vector point, the paper's guarded membership is membership. -/
 theorem toZ_mem_image_union_negative_iff
