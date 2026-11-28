@@ -18,7 +18,7 @@ This is a multi-day, multi-session project. This file and `README.md` (the roadm
 - **M2** (reduction): **done.** `BvasReach.reachability_decidable_of : Separators → <the formal-conjectures target>`, axiom-clean. So the whole remaining gap is to construct one `Separators`: M3 for the computable checker, M4 for completeness via Theorem 3.3.
 - **M3.1:** **done**. The target now follows from `SemilinearOps` (three computable operations: `incl`, `shift`, `sum`) plus `Theorem33`.
 - **M3/M4 interface:** **done** (`BvasReach/Invariant.lean`). `IsInductive`, `mem_of_reachable` (soundness), `Theorem33` (M4, stated with Mathlib's `IsSemilinearSet`), `Checker` (M3), and `reachability_decidable_of_checker : Checker → Theorem33 → target` are all axiom-clean.
-- **M3** (checker): **done** (2026-11-28). `BvasReach.reachability_decidable_of_theorem33 : Theorem33 → <the formal-conjectures target>`, axiom-clean. The decider is a primitive-recursive bounded search, and its bound comes from automata (`Ops/*.lean`, about 1.3k lines). **Only M4 (Theorem 3.3) remains.**
+- **M3** (checker): **done** (2026-11-28). `BvasReach.reachability_decidable_of_theorem33 : Theorem33 → <the formal-conjectures target>`, axiom-clean. The decider is a primitive-recursive bounded search, and its bound comes from automata (`Ops/*.lean`, about 1.7k lines). **Only M4 (Theorem 3.3) remains.**
 - **M3** (checker): Mathlib already has semilinear sets, Presburger syntax and Ginsburg–Spanier definability (docs/M3-mathlib-audit.md), but no decision procedure. M3 therefore means: Presburger formulas as codes, plus a computable, correct decision procedure for Presburger sentences over ℕ, which is Mathlib's own TODO. Astra's original design is in docs/M3-design.md.
 
 ## Next tasks
