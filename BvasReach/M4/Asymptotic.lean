@@ -162,10 +162,11 @@ private theorem m45_project_mixed {ι : Type*} [Fintype ι]
   have row (x : QVec d) (y : QVec e) (t : ℚ) (i : ι) :
       dotQ (A i) x ≤ dotQ (B i) (Fin.cons t y) ↔
         0 ≤ c i * t + dotQ (v i) (Fin.append x y) := by
-    rw [m45_dot_split]
-    simp only [A, B, MinkowskiWeylAux.dotQ_neg_left,
-      MinkowskiWeylAux.dotQ_cons, MinkowskiWeylAux.tail,
-      Fin.cons_zero, Fin.cons_succ]
+    have hA : A i = -(fun j => v i (Fin.castAdd e j)) := rfl
+    have hB0 : B i 0 = c i := rfl
+    have hBt : MinkowskiWeylAux.tail (B i) = fun j => v i (Fin.natAdd d j) := rfl
+    rw [m45_dot_split, MinkowskiWeylAux.dotQ_cons, hB0, hBt, hA,
+      MinkowskiWeylAux.dotQ_neg_left]
     constructor <;> intro h <;> linarith
   have elim (y : QVec e) (t : ℚ) :
       (∃ x : QVec d, ∀ i, 0 ≤ c i * t + dotQ (v i) (Fin.append x y)) ↔
@@ -626,8 +627,8 @@ private theorem m45_weak_rows_generators (E : Finset (QVec d)) :
   have hK : K.FG := (fgCone_iff_finite_halfspaces K).2 ⟨F, hF⟩
   obtain ⟨G, hG⟩ := hK
   refine ⟨G, fun x => ?_⟩
-  simpa only [hG] using
-    (Iff.rfl : x ∈ K ↔ ∀ b ∈ E, 0 ≤ dotQ b x)
+  rw [hG]
+  exact Iff.rfl
 
 private theorem m45_perturbation_mem_closure (C : RatCone d) (x y : QVec d)
     (h : ∀ t : ℚ, 0 < t → x + t • y ∈ C) :
@@ -643,7 +644,7 @@ private theorem m45_perturbation_mem_closure (C : RatCone d) (x y : QVec d)
     exact subset_closure (h t ht)
   have h0 : (0 : ℚ) ∈ closure (Set.Ioi (0 : ℚ)) := by
     rw [closure_Ioi]
-    exact le_rfl
+    exact Set.left_mem_Ici
   have hx := closure_minimal hsub hT h0
   change x + (0 : ℚ) • y ∈ closure (C : Set (QVec d)) at hx
   exact (RatCone.mem_topologicalClosure C x).2 (by simpa using hx)
@@ -749,7 +750,8 @@ private theorem m45_exists_piece {k : ℕ} (P : AddSubmonoid (ZVec d))
       0 < t ∧ v ∈ coneOf (D i) ∧ x = t • zToQ (a i) + v := by
   obtain ⟨n, hn, p, hp, he⟩ := (mem_coneOf_iff P x).1 hx
   have hpU : p ∈ (⋃ i, ({a i} + (D i : Set (ZVec d)))) := by
-    simpa only [← h] using hp
+    rw [← h]
+    exact hp
   obtain ⟨i, q, hq, hsum⟩ := (m45_mem_union a D p).1 hpU
   have hnq : 0 < (n : ℚ) := by exact_mod_cast hn
   refine ⟨i, (n : ℚ)⁻¹, (n : ℚ)⁻¹ • zToQ q, inv_pos.mpr hnq,
@@ -793,8 +795,9 @@ theorem coneOf_periodic_union {k : ℕ} (P : AddSubmonoid (ZVec d))
         apply (mem_coneOf_iff P _).2
         refine ⟨n, hn, n • a i + q, hsum, ?_⟩
         rw [smul_add, he, map_add, zToQ_nsmul]
-      simpa only [smul_add, w, smul_smul, mul_inv_cancel₀ ht.ne', one_smul]
-        using (coneOf P).smul_mem ht.le hbase
+      have hfin := (coneOf P).smul_mem ht.le hbase
+      simp only [smul_add, w, smul_smul, mul_inv_cancel₀ ht.ne', one_smul] at hfin
+      exact hfin
 
 private theorem m45_dot_append_one (c : ℚ) (a : QVec d)
     (u : QVec 1) (x : QVec d) :
@@ -1128,7 +1131,9 @@ theorem center_eq_positive_spanning (P : AddSubmonoid (ZVec d)) :
   · intro hv
     obtain ⟨l, hl⟩ := hv 0 (groupHull P).zero_mem
     have hl₀ : l • v ∈ P := by simpa using hl 0
-    have hl₁ : l • v + v ∈ P := by simpa [add_nsmul] using hl 1
+    have hl₁ : l • v + v ∈ P := by
+      have h1 := hl 1
+      rwa [zero_add, add_nsmul, one_nsmul] at h1
     have hvg : v ∈ groupHull P := by
       simpa using (groupHull P).sub_mem
         (mem_groupHull_of_mem hl₁) (mem_groupHull_of_mem hl₀)
@@ -1318,8 +1323,9 @@ private theorem center_translated_ray_limit {Q : AddSubmonoid (ZVec d)}
   have hc₀ : 0 ≤ c n := by dsimp [c]; positivity
   have hm : c n • zToQ (a + (n + 1) • p) ∈ coneOf Q :=
     (coneOf Q).smul_mem hc₀ (zToQ_mem_coneOf (h (n + 1)))
-  simpa only [map_add, zToQ_nsmul, smul_add, smul_smul, c,
-    inv_mul_cancel₀ hn, one_smul] using hm
+  simp only [map_add, zToQ_nsmul, smul_add, smul_smul, c,
+    inv_mul_cancel₀ hn, one_smul] at hm
+  exact hm
 
 /-- Lemma 3.13, M4.5. A translated inclusion induces an unshifted
 inclusion only after passing to closed linearizations. -/
