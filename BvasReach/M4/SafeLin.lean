@@ -284,7 +284,9 @@ theorem exists_linearCover {A : Set (NVec d)} (hA : IsSemilinearSet A) :
     obtain ⟨a, P, hP, hs⟩ :=
       isLinearSet_iff_exists_fg_eq_vadd.mp (hlin s.val s.property)
     refine ⟨a, P, hP, ?_⟩
-    simpa only [Set.singleton_add] using hs
+    rw [hs, Set.singleton_add]
+    ext x
+    simp only [Set.mem_vadd_set, Set.mem_image, vadd_eq_add, SetLike.mem_coe]
   choose a P hfg hcomponent using component
   refine ⟨⟨Fintype.card S, fun i => a (e.symm i),
     fun i => P (e.symm i), fun i => hfg (e.symm i), ?_⟩⟩
@@ -412,7 +414,8 @@ theorem sideWitness_spec (b : Bvas d) (L : LinearCover A) :
   · intro u v huv
     rcases huv with ⟨r, s, rfl, rfl, hrs⟩ | ⟨i, p, q, rfl, rfl, hpq⟩
     · exact RunEmb.tgt_le (ρ := r.val) (σ := s.val) hrs
-    · exact add_le_add_left (PLe.nat_le hpq) (L.base i)
+    · simp only [sideTarget]
+      exact add_le_add (le_refl (L.base i)) (PLe.nat_le hpq)
   · intro x u v hxu hxv
     rcases hxu with ⟨r, s, rfl, rfl, hrs⟩ | ⟨i, p, q, rfl, rfl, hpq⟩
     · obtain ⟨t, rfl, hrt⟩ := sideLE_from_run hxv
@@ -424,6 +427,7 @@ theorem sideWitness_spec (b : Bvas d) (L : LinearCover A) :
     · obtain ⟨t, rfl, hpt⟩ := sideLE_from_period hxv
       obtain ⟨a, ha, hq⟩ := hpq
       obtain ⟨c, hc, ht⟩ := hpt
+      dsimp only at ht
       let w : L.periods i := ⟨q.val + c, (L.periods i).add_mem q.property hc⟩
       refine ⟨.inr ⟨i, w⟩,
         Or.inr ⟨i, q, w, rfl, rfl, c, hc, rfl⟩,
@@ -490,7 +494,7 @@ theorem sideTransition_spec (b : Bvas d) (L : LinearCover A) :
     · obtain ⟨hrs, huv⟩ := h
       subst s
       change r.val + toZ (sideTarget b L u) ≤ r.val + toZ (sideTarget b L v)
-      apply add_le_add_left
+      refine add_le_add (le_refl r.val) ?_
       intro j
       have hj : sideTarget b L u j ≤ sideTarget b L v j := hmono u v huv j
       change (↑(sideTarget b L u j) : ℤ) ≤ (↑(sideTarget b L v j) : ℤ)
