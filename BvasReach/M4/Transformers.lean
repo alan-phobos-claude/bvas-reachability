@@ -34,28 +34,424 @@ def markerLift (R : Set (NVec (d + d))) : Set (NVec (2 + (d + d))) :=
 def projectXY {α : Type*} (v : Fin (2 + (d + d)) → α) : Fin (d + d) → α :=
   fun i => v (Fin.natAdd 2 i)
 
+private theorem double_components {α : Type*} {a t a' t' : α}
+    {x y x' y' : Fin d → α}
+    (h : doubleVec a t x y = doubleVec a' t' x' y') :
+    a = a' ∧ t = t' ∧ x = x' ∧ y = y' := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · have e := congrFun h (Fin.castAdd (d + d) (0 : Fin 2))
+    simpa only [doubleVec, Fin.append_left, markerPair, if_pos rfl] using e
+  · have e := congrFun h (Fin.castAdd (d + d) (1 : Fin 2))
+    have hn : (1 : Fin 2) ≠ 0 := by decide
+    simpa only [doubleVec, Fin.append_left, markerPair, if_neg hn] using e
+  · funext i
+    have e := congrFun h (Fin.natAdd 2 (Fin.castAdd d i))
+    simpa only [doubleVec, Fin.append_right, Fin.append_left] using e
+  · funext i
+    have e := congrFun h (Fin.natAdd 2 (Fin.natAdd d i))
+    simpa only [doubleVec, Fin.append_right] using e
+
+private theorem double_decompose (v : NVec (2 + (d + d))) :
+    ∃ (a t : ℕ) (x y : NVec d), v = doubleVec a t x y := by
+  let m : Fin 2 → ℕ := fun j => v (Fin.castAdd (d + d) j)
+  let u : NVec (d + d) := projectXY v
+  let x : NVec d := fun i => u (Fin.castAdd d i)
+  let y : NVec d := fun i => u (Fin.natAdd d i)
+  have hm : markerPair (m 0) (m 1) = m := by
+    funext j
+    fin_cases j <;> simp [markerPair]
+  have hu : Fin.append x y = u := Fin.append_castAdd_natAdd
+  have hv : Fin.append m u = v := Fin.append_castAdd_natAdd
+  refine ⟨m 0, m 1, x, y, ?_⟩
+  unfold doubleVec
+  rw [hm, hu]
+  exact hv.symm
+
+private theorem double_cast_apply {n : ℕ} (v : NVec n) (i : Fin n) :
+    toZ v i = (v i : ℤ) := rfl
+
+private theorem double_cast_zero : toZ (0 : NVec d) = 0 := rfl
+
+private theorem double_cast (a t : ℕ) (x y : NVec d) :
+    toZ (doubleVec a t x y) = doubleVec (a : ℤ) (t : ℤ) (toZ x) (toZ y) := by
+  funext i
+  refine Fin.addCases ?_ ?_ i
+  · intro j
+    simp only [double_cast_apply, doubleVec, Fin.append_left, markerPair]
+    by_cases h : j = 0 <;> simp [h]
+  · intro j
+    refine Fin.addCases ?_ ?_ j <;> intro k <;>
+      simp only [double_cast_apply, doubleVec, Fin.append_right, Fin.append_left]
+
+private theorem double_add {α : Type*} [Add α] (a t a' t' : α)
+    (x y x' y' : Fin d → α) :
+    doubleVec a t x y + doubleVec a' t' x' y' =
+      doubleVec (a + a') (t + t') (x + x') (y + y') := by
+  funext i
+  refine Fin.addCases ?_ ?_ i
+  · intro j
+    simp only [Pi.add_apply, doubleVec, Fin.append_left, markerPair]
+    by_cases h : j = 0 <;> simp [h]
+  · intro j
+    refine Fin.addCases ?_ ?_ j <;> intro k <;>
+      simp only [Pi.add_apply, doubleVec, Fin.append_right, Fin.append_left]
+
+private def doubleUnit {α : Type*} [Zero α] [One α] (i : Fin d) : Fin d → α :=
+  fun j => if j = i then 1 else 0
+
+private theorem double_cast_unit (i : Fin d) :
+    toZ (doubleUnit i : NVec d) = (doubleUnit i : ZVec d) := by
+  funext j
+  by_cases h : j = i <;> simp [double_cast_apply, doubleUnit, h]
+
+private theorem double_axiom_iff (b : Bvas d) (z : ZVec (2 + (d + d))) :
+    z ∈ (double b).axioms ↔
+      z = doubleVec 1 0 (0 : ZVec d) 0 ∨
+      z = doubleVec 0 1 (0 : ZVec d) 0 ∨
+      ∃ r ∈ b.axioms, doubleVec 0 0 0 r = z := by
+  simp only [double, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false, List.mem_map, or_assoc]
+
+private theorem double_unary_iff (b : Bvas d) (z : ZVec (2 + (d + d))) :
+    z ∈ (double b).unaryRules ↔
+      (∃ r ∈ b.unaryRules, doubleVec 0 0 0 r = z) ∨
+      (∃ i : Fin d, doubleVec (-1) 1 (doubleUnit i) (doubleUnit i) = z) ∨
+      ∃ i : Fin d, doubleVec 1 (-1) (doubleUnit i) (doubleUnit i) = z := by
+  simp only [double, doubleUnit, List.mem_append, List.mem_map,
+    List.mem_ofFn, or_assoc]
+
+private theorem double_binary_iff (b : Bvas d) (z : ZVec (2 + (d + d))) :
+    z ∈ (double b).binaryRules ↔
+      ∃ r ∈ b.binaryRules, doubleVec 0 0 0 r = z := by
+  simp only [double, List.mem_map]
+
+private theorem double_run_unary {b : Bvas d} {v w : NVec d} {r : ZVec d}
+    (hr : r ∈ b.unaryRules) (hv : v ∈ ReachSet b)
+    (e : toZ w = toZ v + r) : w ∈ ReachSet b := by
+  obtain ⟨p, hp⟩ := hv
+  exact ⟨.unary r hr p e, hp⟩
+
+private theorem double_run_binary {b : Bvas d} {u v w : NVec d} {r : ZVec d}
+    (hr : r ∈ b.binaryRules) (hu : u ∈ ReachSet b) (hv : v ∈ ReachSet b)
+    (e : toZ w = toZ u + toZ v + r) : w ∈ ReachSet b := by
+  obtain ⟨p, hp⟩ := hu
+  obtain ⟨q, hq⟩ := hv
+  exact ⟨.binary r hr p q e, (leavesIn_append _ _ _).mpr ⟨hp, hq⟩⟩
+
+private theorem double_lift_unary {b : Bvas d} {a t : ℕ}
+    {x v w : NVec d} {r : ZVec d} (hr : r ∈ b.unaryRules)
+    (hv : doubleVec a t x v ∈ ReachSet (double b))
+    (e : toZ w = toZ v + r) :
+    doubleVec a t x w ∈ ReachSet (double b) := by
+  apply double_run_unary (r := doubleVec 0 0 0 r)
+    ((double_unary_iff b _).mpr (Or.inl ⟨r, hr, rfl⟩)) hv
+  simp only [double_cast, double_add, add_zero, e]
+
+private theorem double_lift_binary {b : Bvas d} {a t a' t' : ℕ}
+    {x x' u v w : NVec d} {r : ZVec d} (hr : r ∈ b.binaryRules)
+    (hu : doubleVec a t x u ∈ ReachSet (double b))
+    (hv : doubleVec a' t' x' v ∈ ReachSet (double b))
+    (e : toZ w = toZ u + toZ v + r) :
+    doubleVec (a + a') (t + t') (x + x') w ∈ ReachSet (double b) := by
+  apply double_run_binary (r := doubleVec 0 0 0 r)
+    ((double_binary_iff b _).mpr ⟨r, hr, rfl⟩) hu hv
+  simp only [double_cast, double_add, Nat.cast_add, toZ_add, add_zero, e]
+
+private theorem double_lift_plain {b : Bvas d} {w : NVec d}
+    (p : Derivation b w) :
+    LeavesIn (Initial b) p.src →
+      doubleVec 0 0 (0 : NVec d) w ∈ ReachSet (double b) := by
+  induction p with
+  | leaf c =>
+      intro hp
+      have hc := (leavesIn_singleton (Initial b) c).mp hp
+      apply initial_subset_reachSet
+      change toZ (doubleVec 0 0 (0 : NVec d) c) ∈ (double b).axioms
+      apply (double_axiom_iff b _).mpr
+      exact Or.inr (Or.inr ⟨toZ c, hc, by
+        simp only [double_cast, Nat.cast_zero, double_cast_zero]⟩)
+  | unary r hr p e ih =>
+      intro hp
+      exact double_lift_unary hr (ih hp) e
+  | binary r hr p q e ihp ihq =>
+      intro h
+      obtain ⟨hp, hq⟩ := (leavesIn_append _ p.src q.src).mp h
+      simpa only [zero_add] using double_lift_binary hr (ihp hp) (ihq hq) e
+
+private def DoubleDecoded (b : Bvas d) (a t : ℕ) (x y : NVec d) : Prop :=
+  (a + t = 0 → x = 0 ∧ y ∈ ReachSet b) ∧
+  (a + t = 1 → ContextReach b x y)
+
+private theorem double_decode_marker {b : Bvas d} {a t : ℕ}
+    {x y : NVec d} {s u : ℤ} (hm : s + u = 1)
+    (e : doubleVec (a : ℤ) (t : ℤ) (toZ x) (toZ y) =
+      doubleVec s u 0 0) : DoubleDecoded b a t x y := by
+  obtain ⟨ha, ht, hx, hy⟩ := double_components e
+  have he : x = y := toZ_injective (hx.trans hy.symm)
+  constructor
+  · intro h
+    omega
+  · intro _
+    rw [he]
+    exact contextReach_refl y
+
+private theorem double_decode_generator {b : Bvas d} {a t c k : ℕ}
+    {x y v w : NVec d} {s u : ℤ} (i : Fin d)
+    (hs : (s = -1 ∧ u = 1) ∨ (s = 1 ∧ u = -1))
+    (hd : DoubleDecoded b c k v w)
+    (e : doubleVec (a : ℤ) (t : ℤ) (toZ x) (toZ y) =
+      doubleVec ((c : ℤ) + s) ((k : ℤ) + u)
+        (toZ v + doubleUnit i) (toZ w + doubleUnit i)) :
+    DoubleDecoded b a t x y := by
+  obtain ⟨ha, ht, hx, hy⟩ := double_components e
+  have ex : x = v + doubleUnit i := toZ_injective (by
+    rw [toZ_add, double_cast_unit]
+    exact hx)
+  have ey : y = w + doubleUnit i := toZ_injective (by
+    rw [toZ_add, double_cast_unit]
+    exact hy)
+  constructor
+  · intro h
+    rcases hs with ⟨hs, hu⟩ | ⟨hs, hu⟩ <;> omega
+  · intro h
+    have h1 : c + k = 1 := by
+      rcases hs with ⟨hs, hu⟩ | ⟨hs, hu⟩ <;> omega
+    obtain ⟨C, hC⟩ := contextReach_iff_context.mp (hd.2 h1)
+    rw [ex, ey]
+    exact contextReach_iff_context.mpr
+      ⟨C.raise (doubleUnit i), (C.sideIn_raise _ _).mpr hC⟩
+
+private theorem double_decode {b : Bvas d} {w : NVec (2 + (d + d))}
+    (p : Derivation (double b) w) :
+    LeavesIn (Initial (double b)) p.src →
+      ∀ (a t : ℕ) (x y : NVec d),
+        w = doubleVec a t x y → DoubleDecoded b a t x y := by
+  induction p with
+  | leaf w =>
+      intro hp a t x y ew
+      have hi := (leavesIn_singleton (Initial (double b)) w).mp hp
+      change toZ w ∈ (double b).axioms at hi
+      rw [ew, double_cast] at hi
+      rcases (double_axiom_iff b _).mp hi with h | h | ⟨r, hr, h⟩
+      · exact double_decode_marker (by decide : (1 : ℤ) + 0 = 1) h
+      · exact double_decode_marker (by decide : (0 : ℤ) + 1 = 1) h
+      · obtain ⟨ha, ht, hx, hy⟩ := double_components h.symm
+        have ex : x = 0 := toZ_injective (hx.trans double_cast_zero.symm)
+        have hi' : y ∈ Initial b := by
+          change toZ y ∈ b.axioms
+          rwa [hy]
+        exact ⟨fun _ => ⟨ex, initial_subset_reachSet hi'⟩, fun h1 => by omega⟩
+  | @unary v w r hr p e ih =>
+      intro hp a t x y ew
+      obtain ⟨c, k, v₁, v₂, ev⟩ := double_decompose v
+      have hd := ih hp c k v₁ v₂ ev
+      simp only [ew, ev, double_cast] at e
+      rcases (double_unary_iff b r).mp hr with
+        ⟨s, hs, rfl⟩ | ⟨i, rfl⟩ | ⟨i, rfl⟩
+      · simp only [double_add, add_zero] at e
+        obtain ⟨ha, ht, hx, hy⟩ := double_components e
+        have ex : x = v₁ := toZ_injective hx
+        subst x
+        constructor
+        · intro h0
+          obtain ⟨hz, hv⟩ := hd.1 (by omega)
+          exact ⟨hz, double_run_unary hs hv hy⟩
+        · intro h1
+          obtain ⟨C, hC⟩ := contextReach_iff_context.mp (hd.2 (by omega))
+          exact contextReach_iff_context.mpr ⟨.unary s hs C hy, hC⟩
+      · rw [double_add] at e
+        exact double_decode_generator i (Or.inl ⟨rfl, rfl⟩) hd e
+      · rw [double_add] at e
+        exact double_decode_generator i (Or.inr ⟨rfl, rfl⟩) hd e
+  | @binary u v w r hr p q e ihp ihq =>
+      intro hpq a t x y ew
+      obtain ⟨hp, hq⟩ := (leavesIn_append _ p.src q.src).mp hpq
+      obtain ⟨a₁, t₁, x₁, y₁, eu⟩ := double_decompose u
+      obtain ⟨a₂, t₂, x₂, y₂, ev⟩ := double_decompose v
+      have h₁ := ihp hp a₁ t₁ x₁ y₁ eu
+      have h₂ := ihq hq a₂ t₂ x₂ y₂ ev
+      obtain ⟨s, hs, rfl⟩ := (double_binary_iff b r).mp hr
+      simp only [ew, eu, ev, double_cast, double_add, add_zero] at e
+      obtain ⟨ha, ht, hx, hy⟩ := double_components e
+      have ex : x = x₁ + x₂ := toZ_injective (hx.trans (toZ_add _ _).symm)
+      subst x
+      constructor
+      · intro h0
+        obtain ⟨ez₁, hv₁⟩ := h₁.1 (by omega)
+        obtain ⟨ez₂, hv₂⟩ := h₂.1 (by omega)
+        exact ⟨by simp [ez₁, ez₂], double_run_binary hs hv₁ hv₂ hy⟩
+      · intro h1
+        by_cases hm : a₁ + t₁ = 1
+        · obtain ⟨C, hC⟩ := contextReach_iff_context.mp (h₁.2 hm)
+          obtain ⟨ez₂, σ, hσ⟩ := h₂.1 (by omega)
+          rw [ez₂, add_zero]
+          exact contextReach_iff_context.mpr ⟨.left s hs C σ hy, hC, hσ⟩
+        · obtain ⟨ez₁, σ, hσ⟩ := h₁.1 (by omega)
+          obtain ⟨C, hC⟩ := contextReach_iff_context.mp (h₂.2 (by omega))
+          rw [ez₁, zero_add]
+          exact contextReach_iff_context.mpr ⟨.right s hs σ C hy, hσ, hC⟩
+
 /-- Lemma 4.6, M4.6.1/M4.7, risk 5.8. A mass-zero run has only
 ordinary initial leaves and cannot execute a counter generator. -/
 theorem double_reach_zero (b : Bvas d) (x y : NVec d) :
     doubleVec 0 0 x y ∈ ReachSet (double b) ↔ x = 0 ∧ y ∈ ReachSet b := by
-  sorry
+  constructor
+  · rintro ⟨p, hp⟩
+    exact (double_decode p hp 0 0 x y rfl).1 rfl
+  · rintro ⟨rfl, p, hp⟩
+    exact double_lift_plain p hp
+
+private theorem double_unit_induction {P : NVec d → Prop} (h0 : P 0)
+    (step : ∀ (v : NVec d) (i : Fin d), P v → P (v + doubleUnit i))
+    (x : NVec d) : P x := by
+  classical
+  have fill (s : Finset (Fin d)) :
+      P (fun j => if j ∈ s then x j else 0) := by
+    induction s using Finset.induction_on with
+    | empty =>
+        simpa using h0
+    | @insert i s hi ih =>
+        let v : NVec d := fun j => if j ∈ s then x j else 0
+        have fill_i (n : ℕ) : P (fun j => if j = i then n else v j) := by
+          induction n with
+          | zero =>
+              have e : (fun j => if j = i then 0 else v j) = v := by
+                funext j
+                by_cases hj : j = i <;> simp [v, hj, hi]
+              rw [e]
+              exact ih
+          | succ n ihn =>
+              have e : (fun j => if j = i then n.succ else v j) =
+                  ((fun j => if j = i then n else v j) : NVec d) +
+                    doubleUnit i := by
+                funext j
+                by_cases hj : j = i <;> simp [Pi.add_apply, doubleUnit, hj]
+              rw [e]
+              exact step _ i ihn
+        have e : (fun j => if j ∈ insert i s then x j else 0) =
+            (fun j => if j = i then x i else v j) := by
+          funext j
+          by_cases hj : j = i <;> simp [v, hj]
+        rw [e]
+        exact fill_i (x i)
+  simpa using fill Finset.univ
+
+private theorem double_diagonal (b : Bvas d) (x : NVec d) :
+    doubleVec 1 0 x x ∈ ReachSet (double b) ∧
+    doubleVec 0 1 x x ∈ ReachSet (double b) := by
+  refine double_unit_induction (P := fun v =>
+    doubleVec 1 0 v v ∈ ReachSet (double b) ∧
+    doubleVec 0 1 v v ∈ ReachSet (double b)) ?_ ?_ x
+  · constructor
+    · apply initial_subset_reachSet
+      change toZ (doubleVec 1 0 (0 : NVec d) 0) ∈ (double b).axioms
+      apply (double_axiom_iff b _).mpr
+      exact Or.inl (by simp only [double_cast, double_cast_zero,
+        Nat.cast_zero, Nat.cast_one])
+    · apply initial_subset_reachSet
+      change toZ (doubleVec 0 1 (0 : NVec d) 0) ∈ (double b).axioms
+      apply (double_axiom_iff b _).mpr
+      exact Or.inr (Or.inl (by simp only [double_cast, double_cast_zero,
+        Nat.cast_zero, Nat.cast_one]))
+  · intro v i hv
+    constructor
+    · apply double_run_unary
+        (r := doubleVec 1 (-1) (doubleUnit i : ZVec d) (doubleUnit i))
+        ((double_unary_iff b _).mpr (Or.inr (Or.inr ⟨i, rfl⟩))) hv.2
+      simp [double_cast, double_add, toZ_add, double_cast_unit]
+    · apply double_run_unary
+        (r := doubleVec (-1) 1 (doubleUnit i : ZVec d) (doubleUnit i))
+        ((double_unary_iff b _).mpr (Or.inr (Or.inl ⟨i, rfl⟩))) hv.1
+      simp [double_cast, double_add, toZ_add, double_cast_unit]
+
+private theorem double_lift_context {b : Bvas d} {x y : NVec d} {a t : ℕ}
+    (hx : doubleVec a t x x ∈ ReachSet (double b)) (C : Context b x y) :
+    C.SideIn (Initial b) → doubleVec a t x y ∈ ReachSet (double b) := by
+  induction C with
+  | hole =>
+      exact fun _ => hx
+  | unary r hr C e ih =>
+      intro hC
+      exact double_lift_unary hr (ih hC) e
+  | left r hr C q e ih =>
+      intro h
+      simpa only [add_zero] using
+        double_lift_binary hr (ih h.1) (double_lift_plain q h.2) e
+  | right r hr p C e ih =>
+      intro h
+      simpa only [zero_add] using
+        double_lift_binary hr (double_lift_plain p h.1) (ih h.2) e
 
 /-- Lemma 4.6, M4.6.1/M4.7, risk 5.8. In the converse, collect the
 generator increments on the unique marked branch at its source. -/
 theorem double_reach_one (b : Bvas d) (a t : ℕ) (hm : a + t = 1)
     (x y : NVec d) :
     doubleVec a t x y ∈ ReachSet (double b) ↔ ContextReach b x y := by
-  sorry
+  constructor
+  · rintro ⟨p, hp⟩
+    exact (double_decode p hp a t x y rfl).2 hm
+  · intro h
+    obtain ⟨C, hC⟩ := contextReach_iff_context.mp h
+    apply double_lift_context (C := C) _ hC
+    obtain ⟨hl, hr⟩ := double_diagonal b x
+    by_cases ha : a = 0
+    · have ht : t = 1 := by omega
+      simpa only [ha, ht] using hr
+    · have ha' : a = 1 := by omega
+      have ht : t = 0 := by omega
+      simpa only [ha', ht] using hl
 
 /-- Lemma 4.6, M4.7, risk 5.8. Fix the marker and retain the supplied mask. -/
 theorem markerLift_semilinear {R : Set (NVec (d + d))}
     (hR : IsSemilinearSet R) : IsSemilinearSet (markerLift R) := by
-  sorry
+  let f : NVec (d + d) →+ NVec (2 + (d + d)) :=
+    { toFun := fun v => Fin.append (0 : NVec 2) v
+      map_zero' := by
+        funext i
+        refine Fin.addCases ?_ ?_ i <;> intro j <;>
+          simp only [Fin.append_left, Fin.append_right, Pi.zero_apply]
+      map_add' := by
+        intro u v
+        funext i
+        refine Fin.addCases ?_ ?_ i <;> intro j <;>
+          simp only [Fin.append_left, Fin.append_right, Pi.add_apply,
+            Pi.zero_apply, zero_add] }
+  let k := Fin.append (markerPair (1 : ℕ) 0) (0 : NVec (d + d))
+  have he (v : NVec (d + d)) :
+      k + f v = Fin.append (markerPair (1 : ℕ) 0) v := by
+    change Fin.append (markerPair (1 : ℕ) 0) (0 : NVec (d + d)) +
+      Fin.append (0 : NVec 2) v = _
+    funext i
+    refine Fin.addCases ?_ ?_ i <;> intro j <;>
+      simp only [Pi.add_apply, Fin.append_left, Fin.append_right,
+        Pi.zero_apply, add_zero, zero_add]
+  -- CHECK: IsSemilinearSet.vadd and IsSemilinearSet.image at the pinned revision.
+  have hs := IsSemilinearSet.vadd k (hR.image f)
+  change IsSemilinearSet ((fun u => k + u) '' (f '' R)) at hs
+  simpa only [Set.image_image, Function.comp_def, he, markerLift] using hs
 
 /-- Lemma 4.6, M4.7, risk 5.8. Semantic projection before any use of geometry. -/
 theorem double_mask_projection (b : Bvas d) (R : Set (NVec (d + d))) :
     projectXY '' (ReachSet (double b) ∩ markerLift R) = ContextRel b ∩ R := by
-  sorry
+  ext v
+  constructor
+  · rintro ⟨w, ⟨hw, hmask⟩, rfl⟩
+    obtain ⟨u, hu, rfl⟩ := hmask
+    have ep : projectXY (Fin.append (markerPair (1 : ℕ) 0) u) = u := by
+      funext i
+      exact Fin.append_right _ _ i
+    rw [ep]
+    let x : NVec d := fun i => u (Fin.castAdd d i)
+    let y : NVec d := fun i => u (Fin.natAdd d i)
+    have eu : Fin.append x y = u := Fin.append_castAdd_natAdd
+    refine ⟨⟨x, y, eu.symm, (double_reach_one b 1 0 rfl x y).mp ?_⟩, hu⟩
+    change Fin.append (markerPair (1 : ℕ) 0) (Fin.append x y) ∈ ReachSet (double b)
+    rwa [eu]
+  · rintro ⟨⟨x, y, rfl, hxy⟩, hv⟩
+    refine ⟨doubleVec 1 0 x y, ⟨(double_reach_one b 1 0 rfl x y).mpr hxy,
+      ⟨Fin.append x y, hv, rfl⟩⟩, ?_⟩
+    funext i
+    exact Fin.append_right _ _ i
 
 /-- Lemma 4.6, M4.7, risk 5.8. The only geometry premise concerns the
 doubled system. Its mask in the proof is `markerLift R`. -/
@@ -63,13 +459,20 @@ theorem contextRel_inter_of_double_geometry (b : Bvas d)
     (h : ReachIntersectionGeometry (double b))
     (R : Set (NVec (d + d))) (hR : IsSemilinearSet R) :
     AlmostSemilinear (zImage (ContextRel b ∩ R)) := by
-  sorry
+  let f : ZVec (2 + (d + d)) →+ ZVec (d + d) :=
+    { toFun := projectXY
+      map_zero' := rfl
+      map_add' := fun _ _ => rfl }
+  have hs := (h (markerLift R) (markerLift_semilinear hR)).image_addMonoidHom f
+  rw [← double_mask_projection b R]
+  simpa only [zImage, Set.image_image, Function.comp_def] using hs
 
 /-- Lemma 4.6, M4.7. Discharge the doubled-system premise using M4.6. -/
 theorem contextRel_inter_almostSemilinear (b : Bvas d)
     (R : Set (NVec (d + d))) (hR : IsSemilinearSet R) :
     AlmostSemilinear (zImage (ContextRel b ∩ R)) := by
-  sorry
+  exact contextRel_inter_of_double_geometry b
+    (bvas_reach_inter_almostSemilinear (double b)) R hR
 
 def transformerPairs (b : Bvas d) (c : NVec d) : Set (ZVec (d + d)) :=
   {v | ∃ x y : NVec d, v = Fin.append (natToInt x) (natToInt y) ∧
@@ -185,37 +588,123 @@ def rebase (w : DirectedIRun b) (r : IRun b) : DirectedIRun b :=
 /-- Lemma 3.12 and §4.2, M4.7. Exact targets with their original periods. -/
 theorem directedTargets_eq (w : DirectedIRun b) :
     directedTargets w = {w.base.tgt} + (w.periods.comap natToInt : Set (NVec d)) := by
-  sorry
+  apply Set.ext
+  intro y
+  constructor
+  · rintro ⟨r, ⟨he, hC⟩, rfl⟩
+    have hle : w.base.tgt ≤ r.tgt := he.1
+    have hd : natToInt (r.tgt - w.base.tgt) =
+        toZ r.tgt - toZ w.base.tgt :=
+      natToInt_sub_of_le hle
+    refine ⟨w.base.tgt, rfl, r.tgt - w.base.tgt, ?_, ?_⟩
+    · change natToInt (r.tgt - w.base.tgt) ∈ w.periods
+      rw [hd]
+      exact ⟨⟨r, he, rfl⟩, hC⟩
+    · funext i
+      have hi : w.base.tgt i ≤ r.tgt i := hle i
+      change w.base.tgt i + (r.tgt i - w.base.tgt i) = r.tgt i
+      omega
+  · rintro ⟨a, ha, n, hn, rfl⟩
+    have ha' : a = w.base.tgt := ha
+    subst a
+    change natToInt n ∈ w.periods at hn
+    obtain ⟨⟨r, he, hd⟩, hC⟩ := hn
+    change natToInt n = toZ r.tgt - toZ w.base.tgt at hd
+    refine ⟨r, ⟨he, ?_⟩, ?_⟩
+    · change zToQ (toZ r.tgt - toZ w.base.tgt) ∈ w.cone
+      rw [← hd]
+      exact hC
+    · apply toZ_injective
+      rw [toZ_add]
+      change toZ r.tgt = toZ w.base.tgt + natToInt n
+      rw [hd]
+      abel
 
 /-- Lemma 3.12, M4.7. The restricted monoid supplies the almost-linear
 input to safe linearization. -/
 theorem directed_periods_asymptoticallyDefinable (w : DirectedIRun b) :
     AsymptoticallyDefinable w.periods := by
-  sorry
+  exact asymptoticallyDefinable_restrict
+    (runPeriods_asymptoticallyDefinable w.base) w.cone_fg
+
+private theorem directed_map_comap_of_nonneg (P : AddSubmonoid (ZVec d))
+    (hP : ∀ z ∈ P, 0 ≤ z) :
+    (P.comap natToInt).map natToInt = P := by
+  apply le_antisymm
+  · rintro z ⟨n, hn, rfl⟩
+    exact hn
+  · intro z hz
+    have heq : natToInt (toN z) = z := toZ_toN (hP z hz)
+    refine ⟨toN z, ?_, heq⟩
+    change natToInt (toN z) ∈ P
+    rwa [heq]
 
 /-- Lemma 3.12, M4.7. The integer and natural presentations have the
 same periods, including after closure. -/
 theorem directed_periods_transport (w : DirectedIRun b) :
     (w.periods.comap natToInt).map natToInt = w.periods ∧
     (linearPeriodsNat w).map natToInt = w.linearPeriods := by
-  sorry
+  have hnonneg : ∀ z : ZVec d, zToQ z ∈ w.cone → 0 ≤ z := by
+    intro z hz i
+    have hi : (0 : ℚ) ≤ (z i : ℚ) := w.cone_nonneg (zToQ z) hz i
+    exact_mod_cast hi
+  have hmem : ∀ z ∈ w.periods, zToQ z ∈ w.cone :=
+    fun _ hz => hz.2
+  have hsub : (coneOf w.periods : Set (QVec d)) ⊆ (w.cone : Set (QVec d)) :=
+    MinkowskiWeylAux.coneOf_le_of_mem w.periods w.cone hmem
+  have hcl : closure (coneOf w.periods : Set (QVec d)) ⊆
+      (w.cone : Set (QVec d)) :=
+    closure_minimal hsub (fg_cone_closed w.cone_fg)
+  constructor
+  · exact directed_map_comap_of_nonneg w.periods
+      (fun z hz => hnonneg z (hmem z hz))
+  · change (w.linearPeriods.comap natToInt).map natToInt = w.linearPeriods
+    apply directed_map_comap_of_nonneg
+    intro z hz
+    exact hnonneg z (hcl (((mem_closedLin w.periods z).1 hz).2))
 
 /-- Lemma 3.12, M4.7. Closed linear periods are finitely generated. -/
 theorem directed_linearPeriods_fg (w : DirectedIRun b) : w.linearPeriods.FG := by
-  sorry
+  exact closedLin_fg (directed_periods_asymptoticallyDefinable w)
 
 /-- Lemma 3.13, M4.7, risk 5.5. Retain the shift arising from the
 actual larger occurrence before taking the closed linearization. -/
 theorem directed_edge_shift {u v : DirectedIRun b} (h : DirectedEdge u v)
     (hC : u.cone ≤ v.cone) :
     ∃ z ∈ v.periods, {z} + (u.periods : Set (ZVec d)) ⊆ v.periods := by
-  sorry
+  obtain ⟨α, ⟨huα, _⟩, β, ⟨hvβ, hβC⟩, hsub⟩ := h
+  let z : ZVec d := toZ β.tgt - toZ v.base.tgt
+  have hz : z ∈ v.periods := ⟨⟨β, hvβ, rfl⟩, hβC⟩
+  refine ⟨z, hz, ?_⟩
+  rintro y ⟨s, hs, p, hp, rfl⟩
+  have hs' : s = z := hs
+  subst s
+  obtain ⟨⟨γ, huγ, hγ⟩, hpC⟩ := hp
+  obtain ⟨δ, hαδ, _, hbal, _⟩ :=
+    irun_amalgamation (ρ := u.base) (α := α) (β := γ) huα huγ
+  obtain ⟨ε, hβε, hdiff⟩ :=
+    replace_subrun_embedding (α := α) (β := β) (α' := δ) hsub hαδ
+  refine ⟨⟨ε, irunEmb_trans hvβ hβε, ?_⟩, ?_⟩
+  · change (toZ β.tgt - toZ v.base.tgt) + p = toZ ε.tgt - toZ v.base.tgt
+    change toZ u.base.tgt + toZ δ.tgt = toZ α.tgt + toZ γ.tgt at hbal
+    change toZ ε.tgt - toZ β.tgt = toZ δ.tgt - toZ α.tgt at hdiff
+    change p = toZ γ.tgt - toZ u.base.tgt at hγ
+    funext i
+    have hb := congrFun hbal i
+    have hd := congrFun hdiff i
+    have hg := congrFun hγ i
+    simp only [Pi.add_apply, Pi.sub_apply] at hb hd hg ⊢
+    omega
+  · change zToQ (z + p) ∈ v.cone
+    rw [map_add]
+    exact v.cone.add_mem hβC (hC hpC)
 
 /-- Lemma 3.13, M4.7. Monotonicity along a cone-compatible edge. -/
 theorem directed_linearPeriods_mono {u v : DirectedIRun b}
     (h : DirectedEdge u v) (hC : u.cone ≤ v.cone) :
     u.linearPeriods ≤ v.linearPeriods := by
-  sorry
+  obtain ⟨z, _, hz⟩ := directed_edge_shift h hC
+  exact closedLin_le_of_translate (P := u.periods) (Q := v.periods) (a := z) hz
 
 /-- Lemma 7.4, M4.7. Both containment of runs and control of the
 rebased increments are needed when a node receives a smaller face. -/
@@ -223,6 +712,23 @@ theorem directed_rebase {w : DirectedIRun b} {r : IRun b}
     (hr : r ∈ w.concretization) :
     (rebase w r).concretization ⊆ w.concretization ∧
     (rebase w r).periods ≤ w.linearPeriods := by
-  sorry
+  constructor
+  · rintro s ⟨hrs, hsC⟩
+    refine ⟨irunEmb_trans hr.1 hrs, ?_⟩
+    have hd : toZ s.tgt - toZ w.base.tgt =
+        (toZ r.tgt - toZ w.base.tgt) + (toZ s.tgt - toZ r.tgt) := by
+      abel
+    change zToQ (toZ s.tgt - toZ w.base.tgt) ∈ w.cone
+    rw [hd, map_add]
+    exact w.cone.add_mem hr.2 hsC
+  · have hself : r ∈ (rebase w r).concretization := by
+      refine ⟨irunEmb_refl r, ?_⟩
+      change zToQ (toZ r.tgt - toZ r.tgt) ∈ w.cone
+      simpa only [sub_self, map_zero] using w.cone.zero_mem
+    have hedge : DirectedEdge (rebase w r) w :=
+      ⟨r, hself, r, hr, subrun_refl r.val⟩
+    have hcone : (rebase w r).cone ≤ w.cone := le_rfl
+    exact le_trans (closedLin_extensive (rebase w r).periods)
+      (directed_linearPeriods_mono hedge hcone)
 
 end BvasReach.M4
