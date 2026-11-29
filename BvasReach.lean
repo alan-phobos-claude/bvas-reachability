@@ -25,6 +25,10 @@ import BvasReach.M4.Asymptotic
 import BvasReach.M4.Geometry.VAS
 import BvasReach.M4.Geometry.Transfer
 import BvasReach.M4.Geometry.VASReach
+import BvasReach.M4.Geometry.Section.Extend
+import BvasReach.M4.Geometry.Section.Depth
+import BvasReach.M4.Geometry.Section.VASS
+import BvasReach.M4.Geometry.Section.BoundedDepth
 import BvasReach.M4.Geometry.Section
 import BvasReach.M4.Geometry.Interface
 import BvasReach.M4.Transformers

@@ -37,6 +37,10 @@ import BvasReach
 #print axioms BvasReach.M4.closedLin_fg
 #print axioms BvasReach.M4.exists_center_translate
 #print axioms BvasReach.M4.section_inter_almostSemilinear
+#print axioms BvasReach.M4.reach_extend_eq
+#print axioms BvasReach.M4.exists_bounded_depth_extension
+#print axioms BvasReach.M4.vassSection_isVASSection
+#print axioms BvasReach.M4.bounded_depth_isVASSection
 #print axioms BvasReach.M4.bvas_reach_isVASSection
 #print axioms BvasReach.M4.vas_reach_inter_almostSemilinear
 #print axioms BvasReach.M4.bvas_reach_inter_almostSemilinear
