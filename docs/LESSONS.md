@@ -63,6 +63,10 @@ These are collected from the sessions of 2026-11-27 and 2026-11-28, which covere
 | `subst x` with both `heq : a = x` and `hax : e = x` in context substitutes the wrong one | `rw [← heq]` instead. |
 | `whnf` timeout on `exact lemma` whose goal is an `AddSubmonoid` `≤` from `iSup_le` (lattice-instance unfolding) | Go through membership: `intro z hz; exact lemma hz`; for `≤ ⨆` use `AddSubmonoid.mem_iSup_of_mem (S := f) i hz`. |
 | `image_addMonoidHom f` gives `(fun x => f (natToInt x)) '' S`, goal has `natToInt (projectXY x)` (defeq) | `simp only [...] at hs ⊢; exact hs` rather than `simpa`. |
+| `Submodule.mem_bot.mp` unknown constant | The ring is explicit: `(Submodule.mem_bot _).mp h`. |
+| `simp` with `Fin.append_right` leaves `Fin.append u v (j.addNat d)` on `Fin (d + d)` (simp turned `natAdd d j` into `addNat`) | Use `simp only [..., Fin.append_right]` per `Fin.addCases` branch, then `push_cast <;> ring`. |
+| `rw [sub_eq_add_neg, add_comm]` on `ZVec (d + d)`: "motive is not type correct" | `exact sub_eq_neg_add z w`. |
+| `rw [Context.src_plug]` finds no `(Context.plug ?C ?ρ).src` though one is displayed (sigma-run indices) | `convert hmem using 1; exact Context.src_plug C k.2`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering

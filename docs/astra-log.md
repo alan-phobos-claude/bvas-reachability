@@ -29,3 +29,5 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-28 | high | M4.9 SafeLin proofs, 3 batches (`m4-safe-a/b/c`, 12 proofs, +518 lines): 4 errors, then 0 | ~176,759 |
 | 2026-11-28 | high | M4.7 Transformers proofs, batches a and c (`m4-trans-a/c`, 13 proofs): 4 errors, then 0 | ~112,965 |
 | 2026-11-29 | high | M4.11 Witness proofs (`m4-witness`, 8 proofs, +219 lines): 9 errors, then 4, then 0 | ~77,468 |
+| 2026-11-29 | high | M4.12 MainTheorem proofs, batches b and c (`m4-main-b/c`, 13 proofs, +374 lines): 1 error, then 0 | ~140,639 |
+| 2026-11-29 | high | M4.7 Transformers proofs, batch b (`m4-trans-b`, 9 proofs, +342 lines): 3 errors, then 0 | ~69,509 |
