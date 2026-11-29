@@ -25,3 +25,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-28 | high | M4 skeleton (8 files, ~1.2k lines: every remaining M4 statement, `sorry`'d, plus `M4.theorem33` assembled from them; docs/M4-skeleton.md). **0 errors on the first CI run** (46154766146); 96 sorries | ~148,621 |
 | 2026-11-28 | high | M4.5 Asymptotic proofs, 3 batches (`m4-asym-a/b/c`, 18 proofs): 7 errors, then 1, then 0 | ~248,322 |
 | 2026-11-28 | high | M4.10 FaceStrip proofs, 3 batches (`m4-face-a/b/c`, 15 proofs): 1 error, then 0 | ~178,354 |
+| 2026-11-29 | high | M4.12 MainTheorem proofs, batch a (`m4-main-a`, 7 proofs, +268 lines): **0 errors on the first CI run** | ~69,175 |
