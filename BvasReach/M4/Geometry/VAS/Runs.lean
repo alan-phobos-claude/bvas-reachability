@@ -116,7 +116,7 @@ def Transformer (A : List (ZVec d)) (c : NVec d) :
     AddSubmonoid (ZVec (d + d)) where
   carrier := offsetPairs A c
   zero_mem' := (offsetPairs_closed A c).1
-  add_mem' := (offsetPairs_closed A c).2
+  add_mem' := fun ha hb => (offsetPairs_closed A c).2 ha hb
 
 def composedPairs (R S : AddSubmonoid (ZVec (d + d))) :
     Set (ZVec (d + d)) :=
@@ -134,7 +134,7 @@ def relComp (R S : AddSubmonoid (ZVec (d + d))) :
     AddSubmonoid (ZVec (d + d)) where
   carrier := composedPairs R S
   zero_mem' := (composedPairs_closed R S).1
-  add_mem' := (composedPairs_closed R S).2
+  add_mem' := fun ha hb => (composedPairs_closed R S).2 ha hb
 
 /-- There is one transformer per configuration, even on a zero-step run. -/
 def Run.period (r : Run A) : AddSubmonoid (ZVec (d + d)) :=
