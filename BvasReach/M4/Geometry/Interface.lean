@@ -1,5 +1,5 @@
-import BvasReach.M4.Asymptotic
-import BvasReach.M4.Runs
+import BvasReach.M4.Geometry.Section
+import BvasReach.M4.Geometry.VASReach
 
 namespace BvasReach.M4
 
@@ -13,11 +13,11 @@ def ReachIntersectionGeometry (b : Bvas d) : Prop :=
     AlmostSemilinear (zImage (ReachSet b ∩ S))
 
 /-- FoSSaCS Corollary 14, the external input to Lemma 4.6.
-M4.6-plan §§1–2, M4-plan risk 5.1. The section reduction and the
-ordinary VAS theorem must discharge this for every mask independently
-of BVAS transformer geometry. -/
+M4.6-plan §§1–2, M4-plan risk 5.1. Assembled from the section reduction
+(`bvas_reach_isVASSection`), the masked VAS geometry (`vasGeometry`) and the
+transfer `section_inter_almostSemilinear`; none of them uses BVAS transformer geometry. -/
 theorem bvas_reach_inter_almostSemilinear (b : Bvas d) :
-    ReachIntersectionGeometry b := by
-  sorry
+    ReachIntersectionGeometry b :=
+  fun S hS => section_inter_almostSemilinear vasGeometry (bvas_reach_isVASSection b) S hS
 
 end BvasReach.M4

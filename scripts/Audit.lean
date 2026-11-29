@@ -36,6 +36,9 @@ import BvasReach
 #print axioms BvasReach.M4.almostSemilinear_periodic_asymptoticallyDefinable
 #print axioms BvasReach.M4.closedLin_fg
 #print axioms BvasReach.M4.exists_center_translate
+#print axioms BvasReach.M4.section_inter_almostSemilinear
+#print axioms BvasReach.M4.bvas_reach_isVASSection
+#print axioms BvasReach.M4.vas_reach_inter_almostSemilinear
 #print axioms BvasReach.M4.bvas_reach_inter_almostSemilinear
 #print axioms BvasReach.M4.double_reach_one
 #print axioms BvasReach.M4.contextRel_inter_almostSemilinear

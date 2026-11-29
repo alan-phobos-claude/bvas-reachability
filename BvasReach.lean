@@ -22,6 +22,10 @@ import BvasReach.M4.MinkowskiWeyl
 import BvasReach.M4.RunOrder
 import BvasReach.M4.Amalgamation
 import BvasReach.M4.Asymptotic
+import BvasReach.M4.Geometry.VAS
+import BvasReach.M4.Geometry.Transfer
+import BvasReach.M4.Geometry.VASReach
+import BvasReach.M4.Geometry.Section
 import BvasReach.M4.Geometry.Interface
 import BvasReach.M4.Transformers
 import BvasReach.M4.SafeLin
