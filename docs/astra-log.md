@@ -31,5 +31,6 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-29 | high | M4.11 Witness proofs (`m4-witness`, 8 proofs, +219 lines): 9 errors, then 4, then 0 | ~77,468 |
 | 2026-11-29 | high | M4.12 MainTheorem proofs, batches b and c (`m4-main-b/c`, 13 proofs, +374 lines): 1 error, then 0 | ~140,639 |
 | 2026-11-29 | high | M4.7 Transformers proofs, batch b (`m4-trans-b`, 9 proofs, +342 lines): 3 errors, then 0 | ~69,509 |
-| 2026-11-29 | high | M4.6 section-half skeleton (`m46-skel-section`: `Geometry/Section/*.lean`, assembly of `bvas_reach_isVASSection`, arXiv:2609.15869 Thm 5.3). Queued 19:40 behind the Codex 5-hour reset | queued |
+| 2026-11-29 | high | M4.6 section-half skeleton (`m46-skel-section`: `Geometry/Section/{Extend,Depth,VASS,BoundedDepth}.lean`, 592 lines, 29 sorries; `bvas_reach_isVASSection` assembled; arXiv:2609.15869 Thm 5.3). **0 errors on the first CI run** (46319056918), lint-clean | ~64,868 |
+| 2026-11-29 | high | M4.6 section-half proofs, 13 batches queued 23:10 (`m46-sec-e1/e2` Extend, `d1`–`d4` Depth, `v1`–`v5` VASS, `b1/b2` BoundedDepth; batch plan in docs/M4.6-section-skeleton.md) | queued |
 | 2026-11-29 | high | M4.6 VAS-half skeleton (`m46-skel-vas`: `Geometry/VAS/*.lean`, assembly of `vas_reach_inter_almostSemilinear`, Leroux 2012 §§4–6). Queued 19:40 behind the Codex 5-hour reset | queued |
