@@ -40,7 +40,7 @@ private theorem double_components {α : Type*} {a t a' t' : α}
     a = a' ∧ t = t' ∧ x = x' ∧ y = y' := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · have e := congrFun h (Fin.castAdd (d + d) (0 : Fin 2))
-    simpa only [doubleVec, Fin.append_left, markerPair, if_pos rfl] using e
+    simpa only [doubleVec, Fin.append_left, markerPair, if_pos rfl, ↓reduceIte] using e
   · have e := congrFun h (Fin.castAdd (d + d) (1 : Fin 2))
     have hn : (1 : Fin 2) ≠ 0 := by decide
     simpa only [doubleVec, Fin.append_left, markerPair, if_neg hn] using e
@@ -119,6 +119,7 @@ private theorem double_unary_iff (b : Bvas d) (z : ZVec (2 + (d + d))) :
       ∃ i : Fin d, doubleVec 1 (-1) (doubleUnit i) (doubleUnit i) = z := by
   simp only [double, doubleUnit, List.mem_append, List.mem_map,
     List.mem_ofFn, or_assoc]
+  exact Iff.rfl
 
 private theorem double_binary_iff (b : Bvas d) (z : ZVec (2 + (d + d))) :
     z ∈ (double b).binaryRules ↔
@@ -309,7 +310,11 @@ private theorem double_unit_induction {P : NVec d → Prop} (h0 : P 0)
       P (fun j => if j ∈ s then x j else 0) := by
     induction s using Finset.induction_on with
     | empty =>
-        simpa using h0
+        have e0 : (fun j => if j ∈ (∅ : Finset (Fin d)) then x j else 0) = (0 : NVec d) := by
+          funext j
+          simp
+        rw [e0]
+        exact h0
     | @insert i s hi ih =>
         let v : NVec d := fun j => if j ∈ s then x j else 0
         have fill_i (n : ℕ) : P (fun j => if j = i then n else v j) := by
@@ -465,7 +470,8 @@ theorem contextRel_inter_of_double_geometry (b : Bvas d)
       map_add' := fun _ _ => rfl }
   have hs := (h (markerLift R) (markerLift_semilinear hR)).image_addMonoidHom f
   rw [← double_mask_projection b R]
-  simpa only [zImage, Set.image_image, Function.comp_def] using hs
+  simp only [zImage, Set.image_image, Function.comp_def] at hs ⊢
+  exact hs
 
 /-- Lemma 4.6, M4.7. Discharge the doubled-system premise using M4.6. -/
 theorem contextRel_inter_almostSemilinear (b : Bvas d)
