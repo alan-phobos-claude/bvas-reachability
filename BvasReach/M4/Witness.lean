@@ -72,7 +72,7 @@ private theorem witness_exists_orthant (d : ℕ) :
   constructor
   · rintro ⟨a, ha, hax⟩
     have heq : a = x := (hcoords a).symm.trans hax
-    subst x
+    rw [← heq]
     exact ha
   · intro hx
     exact ⟨x, hx, hcoords x⟩
@@ -209,7 +209,8 @@ theorem bottom_periods_eq {W Γ : Finset (DirectedIRun b)}
   · apply iSup_le
     intro x
     obtain ⟨_, _, hp⟩ := hΓ.connected x.val x.property w hw
-    exact witness_path_linearPeriods hC hp
+    intro z hz
+    exact witness_path_linearPeriods hC hp hz
   · intro z hz
     exact AddSubmonoid.mem_iSup_of_mem (S := fun x : ↥Γ => x.val.linearPeriods) ⟨w, hw⟩ hz
 
