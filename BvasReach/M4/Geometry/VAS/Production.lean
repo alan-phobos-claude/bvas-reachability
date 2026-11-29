@@ -3,6 +3,8 @@ import Mathlib.Order.WithBot
 
 /-! # Production triples and finiteness at fixed capacity -/
 
+noncomputable section
+
 namespace BvasReach.M4.VAS
 
 variable {d : ℕ} {A : List (ZVec d)}

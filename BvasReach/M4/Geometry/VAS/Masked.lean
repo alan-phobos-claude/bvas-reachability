@@ -2,6 +2,8 @@ import BvasReach.M4.Geometry.VAS.TransformerCone
 
 /-! # A finite run decomposition inside a linear endpoint mask -/
 
+noncomputable section
+
 namespace BvasReach.M4.VAS
 
 open scoped Pointwise

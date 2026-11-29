@@ -3,6 +3,8 @@ import Mathlib.Algebra.Order.Field.Rat
 
 /-! # Positive circulations and their realization by executable words -/
 
+noncomputable section
+
 namespace BvasReach.M4.VAS
 
 open scoped BigOperators

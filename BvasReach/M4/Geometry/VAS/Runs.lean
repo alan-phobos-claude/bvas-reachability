@@ -3,6 +3,8 @@ import Mathlib.Data.List.Forall2
 
 /-! # Executions, the run order, and integer transformer relations -/
 
+noncomputable section
+
 namespace BvasReach.M4.VAS
 
 variable {d : ℕ}

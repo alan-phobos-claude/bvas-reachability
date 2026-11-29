@@ -3,6 +3,8 @@ import BvasReach.M4.Asymptotic
 
 /-! # Rational certificates for capacity and run transformers -/
 
+noncomputable section
+
 namespace BvasReach.M4.VAS
 
 variable {d : ℕ} {A : List (ZVec d)}
