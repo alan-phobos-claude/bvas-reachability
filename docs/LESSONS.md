@@ -54,6 +54,9 @@ These are collected from the sessions of 2026-11-27 and 2026-11-28, which covere
 | `rw [← hbw]` then `abel` fails, with `(fun x1 x2 => x1 + x2) b w` in the goal (from destructuring `Set.add` membership) | First restate it: `have hbw' : b + w = s + p := hbw`. |
 | `MinkowskiWeylAux.tail (Fin.cons c f)` isn't reduced by `simp only [tail, Fin.cons_succ]` under `let`s | `have : tail (B i) = f := rfl`, then `rw`. |
 | `exact le_rfl` on `0 ∈ Set.Ici 0` ("Preorder ?m stuck"); `Set.left_mem_Ici` unknown | `Set.mem_Ici.mpr (le_refl (0 : ℚ))`. |
+| `add_le_add_left h a` gives `b + a ≤ c + a` in this Mathlib (the argument is added on the **right**) | Write `add_le_add (le_refl a) h` for `a + b ≤ a + c`; it is unambiguous. |
+| `{a} + ↑P` vs `a +ᵥ ↑P` (from `isLinearSet_iff_exists_fg_eq_vadd`): `simpa [Set.singleton_add]` fails | `rw [hs, Set.singleton_add]; ext x; simp only [Set.mem_vadd_set, Set.mem_image, vadd_eq_add, SetLike.mem_coe]`. |
+| `⟨i, p⟩.snd` left unreduced after `obtain` from a sigma-typed lemma, so `ac_rfl` fails | `dsimp only at h` right after the `obtain`. Same for functions defined by matching on `.inr ⟨i, p⟩`: `simp only [f]` first. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering
