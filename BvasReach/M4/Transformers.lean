@@ -536,9 +536,11 @@ private theorem transformer_shift_pair (c x y : NVec d) :
     natToInt (Fin.append (c + x) (c + y)) - natToInt (Fin.append c c) =
       Fin.append (natToInt x) (natToInt y) := by
   funext i
-  refine Fin.addCases ?_ ?_ i <;> intro j <;>
-    simp [Pi.sub_apply, Pi.add_apply, natToInt_apply,
-      Fin.append_left, Fin.append_right]
+  refine Fin.addCases (fun j => ?_) (fun j => ?_) i
+  · simp only [Pi.sub_apply, natToInt_apply, Fin.append_left, Pi.add_apply]
+    push_cast <;> ring
+  · simp only [Pi.sub_apply, natToInt_apply, Fin.append_right, Pi.add_apply]
+    push_cast <;> ring
 
 /-- Lemma 4.10, M4.7. Translate the restricted relation in integers. -/
 theorem transformer_mask (b : Bvas d) (c : NVec d) :
@@ -603,7 +605,7 @@ theorem transformer_asymptoticallyDefinable (b : Bvas d) (c : NVec d) :
   have e : (fun z : ZVec (d + d) => z - natToInt k) =
       (fun z => -natToInt k + z) := by
     funext z
-    rw [sub_eq_add_neg, add_comm]
+    exact sub_eq_neg_add z (natToInt k)
   rw [e]
   exact (contextRel_inter_almostSemilinear b _ (transformer_upper_mask k)).translate
     (-natToInt k)
@@ -662,8 +664,10 @@ private theorem embeddingDeltas_root_image (ρ : Run b) (S : Set (ZVec d))
     have hk : Initialized k := by
       intro v hv
       apply hplug v
-      rw [Context.src_plug]
-      exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hv)))
+      have hmem : v ∈ C.before ++ k.2.src ++ C.after :=
+        List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hv)))
+      convert hmem using 1
+      exact Context.src_plug C k.2
     have hctx : ContextReach b k.tgt s.tgt :=
       contextReach_iff_context.mpr ⟨C, C.sideIn_of_leavesIn_plug k.2 hplug⟩
     obtain ⟨u, hu⟩ := transformer_exists_increment hm.tgt_le
