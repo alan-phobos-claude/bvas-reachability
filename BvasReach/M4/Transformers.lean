@@ -484,33 +484,129 @@ def transformerPairs (b : Bvas d) (c : NVec d) : Set (ZVec (d + d)) :=
   {v | ∃ x y : NVec d, v = Fin.append (natToInt x) (natToInt y) ∧
     ContextReach b (c + x) (c + y)}
 
+private theorem transformer_context_raise {b : Bvas d} {x y : NVec d}
+    (h : ContextReach b x y) (a : NVec d) :
+    ContextReach b (x + a) (y + a) := by
+  obtain ⟨C, hC⟩ := contextReach_iff_context.mp h
+  exact contextReach_iff_context.mpr
+    ⟨C.raise a, (C.sideIn_raise a (Initial b)).mpr hC⟩
+
 /-- Lemma 4.10, M4.7. Composition of two translated one-hole contexts. -/
 theorem transformerPairs_add (b : Bvas d) (c : NVec d)
     {u v : ZVec (d + d)} (hu : u ∈ transformerPairs b c)
     (hv : v ∈ transformerPairs b c) : u + v ∈ transformerPairs b c := by
-  sorry
+  obtain ⟨x, y, rfl, hxy⟩ := hu
+  obtain ⟨x', y', rfl, hxy'⟩ := hv
+  refine ⟨x + x', y + y', ?_, ?_⟩
+  · funext i
+    refine Fin.addCases ?_ ?_ i <;> intro j <;>
+      simp only [natToInt_add, Pi.add_apply, Fin.append_left, Fin.append_right]
+  · apply contextReach_trans (y := (c + y) + x')
+    · simpa only [add_assoc] using transformer_context_raise hxy x'
+    · simpa only [add_assoc, add_comm, add_left_comm] using
+        transformer_context_raise hxy' y
 
 /-- Lemma 4.10, M4.7. The identity context gives the zero pair. -/
 theorem transformerPairs_zero (b : Bvas d) (c : NVec d) :
     0 ∈ transformerPairs b c := by
-  sorry
+  refine ⟨0, 0, ?_, contextReach_refl (c + 0)⟩
+  funext i
+  refine Fin.addCases ?_ ?_ i <;> intro j <;>
+    simp only [natToInt_zero, Fin.append_left, Fin.append_right, Pi.zero_apply]
 
 def Transformer (b : Bvas d) (c : NVec d) : AddSubmonoid (ZVec (d + d)) where
   carrier := transformerPairs b c
   zero_mem' := transformerPairs_zero b c
   add_mem' := transformerPairs_add b c
 
+private theorem transformer_le_add (x a : NVec d) : x ≤ x + a := by
+  intro i
+  change x i ≤ x i + a i
+  omega
+
+private theorem transformer_exists_increment {x y : NVec d} (h : x ≤ y) :
+    ∃ a : NVec d, y = x + a := by
+  refine ⟨fun i => y i - x i, ?_⟩
+  funext i
+  have hi : x i ≤ y i := h i
+  change y i = x i + (y i - x i)
+  omega
+
+private theorem transformer_shift_pair (c x y : NVec d) :
+    natToInt (Fin.append (c + x) (c + y)) - natToInt (Fin.append c c) =
+      Fin.append (natToInt x) (natToInt y) := by
+  funext i
+  refine Fin.addCases ?_ ?_ i <;> intro j <;>
+    simp [Pi.sub_apply, Pi.add_apply, natToInt_apply,
+      Fin.append_left, Fin.append_right]
+
 /-- Lemma 4.10, M4.7. Translate the restricted relation in integers. -/
 theorem transformer_mask (b : Bvas d) (c : NVec d) :
     (Transformer b c : Set (ZVec (d + d))) =
       (fun z => z - natToInt (Fin.append c c)) ''
         zImage (ContextRel b ∩ {v | Fin.append c c ≤ v}) := by
-  sorry
+  apply Set.ext
+  intro z
+  constructor
+  · rintro ⟨x, y, rfl, hxy⟩
+    refine ⟨natToInt (Fin.append (c + x) (c + y)),
+      ⟨Fin.append (c + x) (c + y),
+        ⟨⟨c + x, c + y, rfl, hxy⟩, ?_⟩, rfl⟩,
+      transformer_shift_pair c x y⟩
+    change Fin.append c c ≤ Fin.append (c + x) (c + y)
+    intro i
+    refine Fin.addCases ?_ ?_ i
+    · intro j
+      simpa only [Fin.append_left] using
+        (show c j ≤ (c + x) j from transformer_le_add c x j)
+    · intro j
+      simpa only [Fin.append_right] using
+        (show c j ≤ (c + y) j from transformer_le_add c y j)
+  · rintro ⟨_, ⟨w, ⟨hw, hle⟩, rfl⟩, rfl⟩
+    obtain ⟨X, Y, rfl, hXY⟩ := hw
+    change Fin.append c c ≤ Fin.append X Y at hle
+    have hx : c ≤ X := by
+      intro i
+      simpa only [Fin.append_left] using hle (Fin.castAdd d i)
+    have hy : c ≤ Y := by
+      intro i
+      simpa only [Fin.append_right] using hle (Fin.natAdd d i)
+    obtain ⟨x, rfl⟩ := transformer_exists_increment hx
+    obtain ⟨y, rfl⟩ := transformer_exists_increment hy
+    exact ⟨x, y, transformer_shift_pair c x y, hXY⟩
+
+private theorem transformer_upper_mask (k : NVec d) :
+    IsSemilinearSet {v : NVec d | k ≤ v} := by
+  have heq : {v : NVec d | k ≤ v} = {k} + (Set.univ : Set (NVec d)) := by
+    apply Set.ext
+    intro v
+    constructor
+    · intro h
+      obtain ⟨a, ha⟩ := transformer_exists_increment (x := k) (y := v) h
+      exact ⟨k, rfl, a, Set.mem_univ _, ha.symm⟩
+    · rintro ⟨u, hu, a, _, e⟩
+      have eu : u = k := hu
+      change k ≤ v
+      rw [← e, eu]
+      exact transformer_le_add k a
+  rw [heq]
+  exact (IsSemilinearSet.singleton k).add IsSemilinearSet.univ
 
 /-- Lemma 4.10, M4.7, risks 5.2 and 5.8. -/
 theorem transformer_asymptoticallyDefinable (b : Bvas d) (c : NVec d) :
     AsymptoticallyDefinable (Transformer b c) := by
-  sorry
+  let k := Fin.append c c
+  apply almostSemilinear_periodic_asymptoticallyDefinable
+  rw [transformer_mask]
+  change AlmostSemilinear ((fun z : ZVec (d + d) => z - natToInt k) ''
+    zImage (ContextRel b ∩ {v | k ≤ v}))
+  have e : (fun z : ZVec (d + d) => z - natToInt k) =
+      (fun z => -natToInt k + z) := by
+    funext z
+    rw [sub_eq_add_neg, add_comm]
+  rw [e]
+  exact (contextRel_inter_almostSemilinear b _ (transformer_upper_mask k)).translate
+    (-natToInt k)
 
 variable {b : Bvas d}
 
@@ -522,7 +618,18 @@ the sum as a single embedding increment. -/
 theorem embeddingDeltas_add (r : IRun b) {x y : ZVec d}
     (hx : x ∈ embeddingDeltas r.val) (hy : y ∈ embeddingDeltas r.val) :
     x + y ∈ embeddingDeltas r.val := by
-  sorry
+  obtain ⟨p, hp, rfl⟩ := hx
+  obtain ⟨q, hq, rfl⟩ := hy
+  obtain ⟨s, hps, _, hsum, _⟩ :=
+    irun_amalgamation (ρ := r) (α := p) (β := q) hp hq
+  refine ⟨s, runEmb_trans hp hps, ?_⟩
+  change toZ r.tgt + toZ s.tgt = toZ p.tgt + toZ q.tgt at hsum
+  change (toZ p.tgt - toZ r.tgt) + (toZ q.tgt - toZ r.tgt) =
+    toZ s.tgt - toZ r.tgt
+  funext i
+  have hi := congrFun hsum i
+  simp only [Pi.add_apply, Pi.sub_apply] at hi ⊢
+  omega
 
 def runPeriods (r : IRun b) : AddSubmonoid (ZVec d) where
   carrier := embeddingDeltas r.val
@@ -533,10 +640,95 @@ def transformerImage (b : Bvas d) (c : NVec d) (S : Set (ZVec d)) :
     Set (ZVec d) :=
   {y | ∃ x ∈ S, Fin.append x y ∈ Transformer b c}
 
+private theorem transformer_delta_of_eq_add {x y a : NVec d}
+    (h : y = x + a) : toZ y - toZ x = natToInt a := by
+  rw [h, toZ_add]
+  change toZ x + toZ a - toZ x = toZ a
+  abel
+
+private theorem embeddingDeltas_root_image (ρ : Run b) (S : Set (ZVec d))
+    (hS : ∀ a, a ∈ S ↔ ∃ s : IRun b, RootMatch RunEmb ρ s.val ∧
+      a = toZ s.tgt - toZ ρ.tgt) :
+    embeddingDeltas ρ = transformerImage b ρ.tgt S := by
+  apply Set.ext
+  intro z
+  constructor
+  · rintro ⟨s, he, rfl⟩
+    obtain ⟨_, k, hsub, hm⟩ := (runEmb_iff ρ s.val).mp he
+    obtain ⟨C, hC⟩ := hsub
+    have hplug : LeavesIn (Initial b) (C.plug k.2).src := by
+      rw [hC]
+      exact s.property
+    have hk : Initialized k := by
+      intro v hv
+      apply hplug v
+      rw [Context.src_plug]
+      exact List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hv)))
+    have hctx : ContextReach b k.tgt s.tgt :=
+      contextReach_iff_context.mpr ⟨C, C.sideIn_of_leavesIn_plug k.2 hplug⟩
+    obtain ⟨u, hu⟩ := transformer_exists_increment hm.tgt_le
+    obtain ⟨v, hv⟩ := transformer_exists_increment he.tgt_le
+    have hv' : s.tgt = ρ.tgt + v := hv
+    refine ⟨toZ k.tgt - toZ ρ.tgt, (hS _).mpr ⟨⟨k, hk⟩, hm, rfl⟩,
+      u, v, ?_, ?_⟩
+    · rw [transformer_delta_of_eq_add hu, transformer_delta_of_eq_add hv']
+    · rw [← hu, ← hv']
+      exact hctx
+  · rintro ⟨a, ha, u, v, hpair, hreach⟩
+    have hleft : a = natToInt u := by
+      funext i
+      simpa only [Fin.append_left] using congrFun hpair (Fin.castAdd d i)
+    have hright : z = natToInt v := by
+      funext i
+      simpa only [Fin.append_right] using congrFun hpair (Fin.natAdd d i)
+    obtain ⟨⟨⟨k, p⟩, hk⟩, hm, ha'⟩ := (hS a).mp ha
+    change a = toZ k - toZ ρ.tgt at ha'
+    have ek : k = ρ.tgt + u := by
+      apply toZ_injective
+      rw [toZ_add]
+      have e : toZ k - toZ ρ.tgt = toZ u := ha'.symm.trans hleft
+      rw [← e]
+      abel
+    subst k
+    obtain ⟨C, hC⟩ := contextReach_iff_context.mp hreach
+    let s : IRun b :=
+      ⟨⟨ρ.tgt + v, C.plug p⟩, C.leavesIn_plug hC p hk⟩
+    have hsub : Subrun (⟨ρ.tgt + u, p⟩ : Run b) s.val := ⟨C, rfl⟩
+    refine ⟨s, runEmb_of_subrun (runEmb_of_rootMatch hm) hsub
+      (transformer_le_add ρ.tgt v), ?_⟩
+    change z = toZ (ρ.tgt + v) - toZ ρ.tgt
+    exact hright.trans (transformer_delta_of_eq_add (x := ρ.tgt) (a := v) rfl).symm
+
 /-- Lemma 4.11, M4.7. The nullary sum is the singleton zero. -/
 theorem embeddingDeltas_leaf (c : NVec d) (hc : c ∈ Initial b) :
     embeddingDeltas (⟨c, .leaf c⟩ : Run b) = transformerImage b c {0} := by
-  sorry
+  apply embeddingDeltas_root_image (⟨c, .leaf c⟩ : Run b) {0}
+  intro a
+  constructor
+  · intro ha
+    have ha0 : a = 0 := ha
+    refine ⟨⟨⟨c, .leaf c⟩, (leavesIn_singleton (Initial b) c).mpr hc⟩,
+      .leaf c, ?_⟩
+    change a = toZ c - toZ c
+    simpa only [sub_self] using ha0
+  · rintro ⟨⟨s, hs⟩, hm, ha⟩
+    have es : s = ⟨c, .leaf c⟩ := by
+      cases hm
+      rfl
+    subst s
+    change a = toZ c - toZ c at ha
+    change a = 0
+    simpa only [sub_self] using ha
+
+private theorem transformer_unary_match_inv
+    {x y : NVec d} {r : ZVec d} {hr : r ∈ b.unaryRules}
+    {p : Derivation b x} {hy : toZ y = toZ x + r} {s : Run b}
+    (hm : RootMatch RunEmb ⟨y, .unary r hr p hy⟩ s) :
+    ∃ (x' y' : NVec d) (p' : Derivation b x')
+      (hy' : toZ y' = toZ x' + r),
+      s = ⟨y', .unary r hr p' hy'⟩ ∧ RunEmb ⟨x, p⟩ ⟨x', p'⟩ := by
+  cases hm with
+  | unary ht he => exact ⟨_, _, _, _, rfl, he⟩
 
 /-- Lemma 4.11, M4.7, risk 5.4. Root matching retains the unary action. -/
 theorem embeddingDeltas_unary {x y : NVec d} (r : ZVec d)
@@ -544,7 +736,38 @@ theorem embeddingDeltas_unary {x y : NVec d} (r : ZVec d)
     (hp : LeavesIn (Initial b) p.src) (hy : toZ y = toZ x + r) :
     embeddingDeltas (⟨y, .unary r hr p hy⟩ : Run b) =
       transformerImage b y (embeddingDeltas ⟨x, p⟩) := by
-  sorry
+  apply embeddingDeltas_root_image (⟨y, .unary r hr p hy⟩ : Run b)
+    (embeddingDeltas ⟨x, p⟩)
+  intro a
+  constructor
+  · rintro ⟨⟨⟨x', p'⟩, hp'⟩, he, ha⟩
+    obtain ⟨u, rfl⟩ := transformer_exists_increment (show x ≤ x' from he.tgt_le)
+    refine ⟨⟨⟨y + u, .unary r hr p' (unary_raise_eq hy u)⟩, hp'⟩,
+      .unary (transformer_le_add y u) he, ?_⟩
+    change a = toZ (x + u) - toZ x at ha
+    change a = toZ (y + u) - toZ y
+    rw [ha]
+    simp only [toZ_add]
+    abel
+  · rintro ⟨⟨s, hs⟩, hm, ha⟩
+    obtain ⟨x', y', p', hy', rfl, he⟩ := transformer_unary_match_inv hm
+    refine ⟨⟨⟨x', p'⟩, hs⟩, he, ?_⟩
+    change a = toZ y' - toZ y at ha
+    change a = toZ x' - toZ x
+    rw [ha, hy', hy]
+    abel
+
+private theorem transformer_binary_match_inv
+    {x y z : NVec d} {r : ZVec d} {hr : r ∈ b.binaryRules}
+    {p : Derivation b x} {q : Derivation b y}
+    {hz : toZ z = toZ x + toZ y + r} {s : Run b}
+    (hm : RootMatch RunEmb ⟨z, .binary r hr p q hz⟩ s) :
+    ∃ (x' y' z' : NVec d) (p' : Derivation b x') (q' : Derivation b y')
+      (hz' : toZ z' = toZ x' + toZ y' + r),
+      s = ⟨z', .binary r hr p' q' hz'⟩ ∧
+      RunEmb ⟨x, p⟩ ⟨x', p'⟩ ∧ RunEmb ⟨y, q⟩ ⟨y', q'⟩ := by
+  cases hm with
+  | binary ht he₁ he₂ => exact ⟨_, _, _, _, _, _, rfl, he₁, he₂⟩
 
 /-- Lemma 4.11, M4.7, risks 5.4–5.5. Sum the increments of the
 two matched children before applying the root transformer. -/
@@ -554,12 +777,93 @@ theorem embeddingDeltas_binary {x y z : NVec d} (r : ZVec d)
     (hz : toZ z = toZ x + toZ y + r) :
     embeddingDeltas (⟨z, .binary r hr p q hz⟩ : Run b) =
       transformerImage b z (embeddingDeltas ⟨x, p⟩ + embeddingDeltas ⟨y, q⟩) := by
-  sorry
+  apply embeddingDeltas_root_image (⟨z, .binary r hr p q hz⟩ : Run b)
+    (embeddingDeltas ⟨x, p⟩ + embeddingDeltas ⟨y, q⟩)
+  intro a
+  constructor
+  · rintro ⟨a₁, ⟨⟨⟨x', p'⟩, hp'⟩, he₁, h₁⟩,
+      a₂, ⟨⟨⟨y', q'⟩, hq'⟩, he₂, h₂⟩, rfl⟩
+    obtain ⟨u, rfl⟩ :=
+      transformer_exists_increment (show x ≤ x' from he₁.tgt_le)
+    obtain ⟨v, rfl⟩ :=
+      transformer_exists_increment (show y ≤ y' from he₂.tgt_le)
+    refine ⟨⟨⟨z + (u + v), .binary r hr p' q' (binary_raise_eq hz u v)⟩,
+      (leavesIn_append (Initial b) p'.src q'.src).mpr ⟨hp', hq'⟩⟩,
+      .binary (transformer_le_add z (u + v)) he₁ he₂, ?_⟩
+    change a₁ = toZ (x + u) - toZ x at h₁
+    change a₂ = toZ (y + v) - toZ y at h₂
+    change a₁ + a₂ = toZ (z + (u + v)) - toZ z
+    rw [h₁, h₂]
+    simp only [toZ_add]
+    abel
+  · rintro ⟨⟨s, hs⟩, hm, ha⟩
+    obtain ⟨x', y', z', p', q', hz', rfl, he₁, he₂⟩ :=
+      transformer_binary_match_inv hm
+    obtain ⟨hp', hq'⟩ :=
+      (leavesIn_append (Initial b) p'.src q'.src).mp hs
+    refine ⟨toZ x' - toZ x, ⟨⟨⟨x', p'⟩, hp'⟩, he₁, rfl⟩,
+      toZ y' - toZ y, ⟨⟨⟨y', q'⟩, hq'⟩, he₂, rfl⟩, ?_⟩
+    change a = toZ z' - toZ z at ha
+    rw [ha, hz', hz]
+    abel
+
+private theorem runPeriods_of_transformer_image {ρ : IRun b}
+    {P : AddSubmonoid (ZVec d)} (hP : AsymptoticallyDefinable P)
+    (h : embeddingDeltas ρ.val = transformerImage b ρ.tgt (P : Set (ZVec d))) :
+    AsymptoticallyDefinable (runPeriods ρ) := by
+  apply asymptoticallyDefinable_relImage P (Transformer b ρ.tgt) (runPeriods ρ)
+    hP (transformer_asymptoticallyDefinable b ρ.tgt)
+  intro y
+  change y ∈ embeddingDeltas ρ.val ↔ ∃ x ∈ P, Fin.append x y ∈ Transformer b ρ.tgt
+  rw [h] <;> rfl
 
 /-- Lemma 4.11, M4.7. Structural induction with the three root equations. -/
 theorem runPeriods_asymptoticallyDefinable (r : IRun b) :
     AsymptoticallyDefinable (runPeriods r) := by
-  sorry
+  rcases r with ⟨⟨x, p⟩, hp⟩
+  revert hp
+  induction p with
+  | leaf c =>
+      intro hp
+      have hc := (leavesIn_singleton (Initial b) c).mp hp
+      let f : ZVec (d + d) →+ ZVec d := 0
+      let P := (Transformer b c).map f
+      have hP : AsymptoticallyDefinable P :=
+        asymptoticallyDefinable_map (transformer_asymptoticallyDefinable b c) f
+      have hzero : (P : Set (ZVec d)) = {0} := by
+        apply Set.ext
+        intro z
+        constructor
+        · rintro ⟨v, _, rfl⟩
+          rfl
+        · intro hz
+          have e : z = 0 := hz
+          rw [e]
+          exact P.zero_mem
+      apply runPeriods_of_transformer_image (P := P) hP
+      rw [hzero]
+      exact embeddingDeltas_leaf c hc
+  | @unary x y r hr p hy ih =>
+      intro hp
+      have hp' : LeavesIn (Initial b) p.src := hp
+      let s : IRun b := ⟨⟨x, p⟩, hp'⟩
+      apply runPeriods_of_transformer_image (P := runPeriods s) (ih hp')
+      exact embeddingDeltas_unary r hr p hp' hy
+  | @binary x y z r hr p q hz ihp ihq =>
+      intro h
+      obtain ⟨hp, hq⟩ := (leavesIn_append (Initial b) p.src q.src).mp h
+      let s : IRun b := ⟨⟨x, p⟩, hp⟩
+      let t : IRun b := ⟨⟨y, q⟩, hq⟩
+      have hsum :
+          ((runPeriods s ⊔ runPeriods t : AddSubmonoid (ZVec d)) : Set (ZVec d)) =
+            embeddingDeltas ⟨x, p⟩ + embeddingDeltas ⟨y, q⟩ := by
+        apply Set.ext
+        intro u
+        exact AddSubmonoid.mem_sup
+      apply runPeriods_of_transformer_image (P := runPeriods s ⊔ runPeriods t)
+        (asymptoticallyDefinable_sup (ihp hp) (ihq hq))
+      rw [hsum]
+      exact embeddingDeltas_binary r hr p q hp hq hz
 
 structure DirectedIRun (b : Bvas d) where
   base : IRun b
