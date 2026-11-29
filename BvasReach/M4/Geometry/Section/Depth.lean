@@ -83,7 +83,8 @@ theorem support_congr (S : Finset (IRun b)) {α β : IRun b}
   obtain ⟨ht, hs⟩ := h
   apply Finset.ext
   intro σ
-  simp only [support, Finset.mem_filter, SameTargetSize, ht, hs]
+  simp only [support, Finset.mem_filter]
+  simp only [SameTargetSize, ht, hs]
 
 /-- arXiv:2609.15869, Lemma 4.1, plan §2. A basis element below the
 whole run witnesses nonempty support. -/
@@ -187,8 +188,9 @@ private theorem d2_distinct_slot_data (α : IRun b) (i j : Slot α)
   | leaf c =>
     exact Fin.elim0 (show Fin 0 from i)
   | unary r hr p hw =>
-    have hij : (i : Fin 1) = j := Subsingleton.elim _ _
-    exact (hne hij).elim
+    have hi1 : i.val < 1 := i.isLt
+    have hj1 : j.val < 1 := j.isLt
+    exact (hne (Fin.ext (by omega))).elim
   | binary r hr p q hw =>
     rcases i with ⟨m, hm⟩
     rcases j with ⟨n, hn⟩
