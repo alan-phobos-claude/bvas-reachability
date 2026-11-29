@@ -66,9 +66,9 @@ private theorem witness_exists_orthant (d : ℕ) :
   have hcoords (a : QVec d) : (∑ i, a i • e i) = a := by
     funext j
     simp [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, e, mul_ite]
-  refine ⟨coneSpan (Set.range e), coneSpan_range_fg e, ?_⟩
+  refine ⟨coneSpan (Set.range e), MinkowskiWeylAux.coneSpan_range_fg e, ?_⟩
   intro x
-  rw [mem_coneSpan_range_iff]
+  rw [MinkowskiWeylAux.mem_coneSpan_range_iff]
   constructor
   · rintro ⟨a, ha, hax⟩
     have heq : a = x := (hcoords a).symm.trans hax
@@ -210,16 +210,17 @@ theorem bottom_periods_eq {W Γ : Finset (DirectedIRun b)}
     intro x
     obtain ⟨_, _, hp⟩ := hΓ.connected x.val x.property w hw
     exact witness_path_linearPeriods hC hp
-  · exact le_iSup (fun x : ↥Γ => x.val.linearPeriods) ⟨w, hw⟩
+  · intro z hz
+    exact AddSubmonoid.mem_iSup_of_mem (S := fun x : ↥Γ => x.val.linearPeriods) ⟨w, hw⟩ hz
 
 private theorem witness_linearPeriods_cone_le (w : DirectedIRun b) :
     coneOf w.linearPeriods ≤ w.cone := by
   have hcone : coneOf w.periods ≤ w.cone :=
-    coneOf_le_of_mem w.periods w.cone (fun _ hp => hp.2)
+    MinkowskiWeylAux.coneOf_le_of_mem w.periods w.cone (fun _ hp => hp.2)
   have hsub : (coneOf w.periods : Set (QVec d)) ⊆ (w.cone : Set (QVec d)) := by
     intro x hx
     exact hcone hx
-  apply coneOf_le_of_mem
+  apply MinkowskiWeylAux.coneOf_le_of_mem
   intro z hz
   exact closure_minimal hsub (fg_cone_closed w.cone_fg)
     ((mem_closedLin w.periods z).1 hz).2
