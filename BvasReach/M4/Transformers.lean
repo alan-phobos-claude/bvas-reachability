@@ -23,10 +23,10 @@ def double (b : Bvas d) : Bvas (2 + (d + d)) :=
   let generators := fun a t : ℤ => List.ofFn fun i : Fin d =>
     let u : ZVec d := fun j => if j = i then 1 else 0
     doubleVec a t u u
-  { axioms := [doubleVec 1 0 (0 : ZVec d) 0, doubleVec 0 1 (0 : ZVec d) 0]
-        ++ b.axioms.map lift
-    unaryRules := b.unaryRules.map lift ++ generators (-1) 1 ++ generators 1 (-1)
-    binaryRules := b.binaryRules.map lift }
+  Bvas.mk
+    ([doubleVec 1 0 (0 : ZVec d) 0, doubleVec 0 1 (0 : ZVec d) 0] ++ b.1.map lift)
+    (b.unaryRules.map lift ++ generators (-1) 1 ++ generators 1 (-1))
+    (b.binaryRules.map lift)
 
 def markerLift (R : Set (NVec (d + d))) : Set (NVec (2 + (d + d))) :=
   (fun v => Fin.append (markerPair (1 : ℕ) 0) v) '' R
@@ -105,10 +105,10 @@ private theorem double_cast_unit (i : Fin d) :
   by_cases h : j = i <;> simp [double_cast_apply, doubleUnit, h]
 
 private theorem double_axiom_iff (b : Bvas d) (z : ZVec (2 + (d + d))) :
-    z ∈ (double b).axioms ↔
+    z ∈ (double b).1 ↔
       z = doubleVec 1 0 (0 : ZVec d) 0 ∨
       z = doubleVec 0 1 (0 : ZVec d) 0 ∨
-      ∃ r ∈ b.axioms, doubleVec 0 0 0 r = z := by
+      ∃ r ∈ b.1, doubleVec 0 0 0 r = z := by
   simp only [double, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false, List.mem_map, or_assoc]
 
@@ -167,7 +167,7 @@ private theorem double_lift_plain {b : Bvas d} {w : NVec d}
       intro hp
       have hc := (leavesIn_singleton (Initial b) c).mp hp
       apply initial_subset_reachSet
-      change toZ (doubleVec 0 0 (0 : NVec d) c) ∈ (double b).axioms
+      change toZ (doubleVec 0 0 (0 : NVec d) c) ∈ (double b).1
       apply (double_axiom_iff b _).mpr
       exact Or.inr (Or.inr ⟨toZ c, hc, by
         simp only [double_cast, Nat.cast_zero, double_cast_zero]⟩)
@@ -231,7 +231,7 @@ private theorem double_decode {b : Bvas d} {w : NVec (2 + (d + d))}
   | leaf w =>
       intro hp a t x y ew
       have hi := (leavesIn_singleton (Initial (double b)) w).mp hp
-      change toZ w ∈ (double b).axioms at hi
+      change toZ w ∈ (double b).1 at hi
       rw [ew, double_cast] at hi
       rcases (double_axiom_iff b _).mp hi with h | h | ⟨r, hr, h⟩
       · exact double_decode_marker (by decide : (1 : ℤ) + 0 = 1) h
@@ -239,7 +239,7 @@ private theorem double_decode {b : Bvas d} {w : NVec (2 + (d + d))}
       · obtain ⟨ha, ht, hx, hy⟩ := double_components h.symm
         have ex : x = 0 := toZ_injective (hx.trans double_cast_zero.symm)
         have hi' : y ∈ Initial b := by
-          change toZ y ∈ b.axioms
+          change toZ y ∈ b.1
           rwa [hy]
         exact ⟨fun _ => ⟨ex, initial_subset_reachSet hi'⟩, fun h1 => by omega⟩
   | @unary v w r hr p e ih =>
@@ -349,12 +349,12 @@ private theorem double_diagonal (b : Bvas d) (x : NVec d) :
     doubleVec 0 1 v v ∈ ReachSet (double b)) ?_ ?_ x
   · constructor
     · apply initial_subset_reachSet
-      change toZ (doubleVec 1 0 (0 : NVec d) 0) ∈ (double b).axioms
+      change toZ (doubleVec 1 0 (0 : NVec d) 0) ∈ (double b).1
       apply (double_axiom_iff b _).mpr
       exact Or.inl (by simp only [double_cast, double_cast_zero,
         Nat.cast_zero, Nat.cast_one])
     · apply initial_subset_reachSet
-      change toZ (doubleVec 0 1 (0 : NVec d) 0) ∈ (double b).axioms
+      change toZ (doubleVec 0 1 (0 : NVec d) 0) ∈ (double b).1
       apply (double_axiom_iff b _).mpr
       exact Or.inr (Or.inl (by simp only [double_cast, double_cast_zero,
         Nat.cast_zero, Nat.cast_one]))

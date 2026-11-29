@@ -277,13 +277,13 @@ section Runs
 
 /-- Nonnegative axioms, viewed as natural-vector configurations. -/
 def Initial (b : Bvas d) : Set (NVec d) :=
-  {x | BvasReach.toZ x ∈ b.axioms}
+  {x | BvasReach.toZ x ∈ b.1}
 
 /-- Discarding negative axioms preserves finiteness. -/
 theorem initial_finite (b : Bvas d) : (Initial b).Finite := by
   -- CHECK: List.finite_toSet and Set.Finite.image.
-  have hfin : Set.Finite {z : ZVec d | z ∈ b.axioms} :=
-    b.axioms.finite_toSet
+  have hfin : Set.Finite {z : ZVec d | z ∈ b.1} :=
+    b.1.finite_toSet
   apply (hfin.image BvasReach.toN).subset
   intro x hx
   exact ⟨BvasReach.toZ x, hx, toN_toZ x⟩
@@ -377,7 +377,7 @@ theorem reachable_has_derivation {z : ZVec d} (h : b.Reachable z) :
         BvasReach.toZ_toN hcfg, ?_⟩
       change LeavesIn (Initial b) [BvasReach.toN v]
       apply (leavesIn_singleton _ _).mpr
-      change BvasReach.toZ (BvasReach.toN v) ∈ b.axioms
+      change BvasReach.toZ (BvasReach.toN v) ∈ b.1
       rw [BvasReach.toZ_toN hcfg]
       exact hmem
   | @unary v r w hv hr hcfg hw ih =>
@@ -1169,7 +1169,7 @@ theorem isInductive_iff_initial_reachAll :
     refine ⟨?_, ?_, ?_⟩
     · intro a ha w hw
       apply hinit
-      change BvasReach.toZ w ∈ b.axioms
+      change BvasReach.toZ w ∈ b.1
       rw [hw]
       exact ha
     · intro v hv r hr w hw
@@ -1322,7 +1322,7 @@ order by commutativity.
 -/
 def PaperInductive (b : Bvas d) (J : Set (ZVec d)) : Prop :=
   J ⊆ Nonnegative ∧
-    (∀ a ∈ b.axioms, a ∈ J ∪ Nonnegativeᶜ) ∧
+    (∀ a ∈ b.1, a ∈ J ∪ Nonnegativeᶜ) ∧
     (∀ v ∈ J, ∀ r ∈ b.unaryRules,
       v + r ∈ J ∪ Nonnegativeᶜ) ∧
     (∀ v₁ ∈ J, ∀ v₂ ∈ J, ∀ r ∈ b.binaryRules,

@@ -358,7 +358,7 @@ abbrev RawInput :=
   ℕ × List (List ℤ) × List (List ℤ) × List (List ℤ) × List ℤ
 
 def serialize (p : Input) : RawInput :=
-  (p.1, p.2.1.axioms.map List.ofFn,
+  (p.1, p.2.1.1.map List.ofFn,
     p.2.1.unaryRules.map List.ofFn,
     p.2.1.binaryRules.map List.ofFn, List.ofFn p.2.2)
 

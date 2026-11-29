@@ -30,54 +30,53 @@ def dotQ (a x : QVec d) : ℚ :=
 def dotZQ (a : ZVec d) (x : QVec d) : ℚ :=
   dotQ (zToQ a) x
 
-local infixl:70 " ⬝ " => dotQ
 
 namespace MinkowskiWeylAux
 
-attribute [local instance] Classical.propDecidable
+noncomputable local instance propDecidable₁ (p : Prop) : Decidable p := Classical.propDecidable p
 
 @[simp]
 theorem dotQ_zero_left (x : QVec d) :
-    (0 : QVec d) ⬝ x = 0 := by
+    dotQ (0 : QVec d) x = 0 := by
   simp [dotQ]
 
 @[simp]
 theorem dotQ_zero_right (x : QVec d) :
-    x ⬝ (0 : QVec d) = 0 := by
+    dotQ x (0 : QVec d) = 0 := by
   simp [dotQ]
 
 theorem dotQ_comm (x y : QVec d) :
-    x ⬝ y = y ⬝ x := by
+    dotQ x y = dotQ y x := by
   unfold dotQ
   apply Finset.sum_congr rfl
   intro i hi
   exact mul_comm _ _
 
 theorem dotQ_add_left (a b x : QVec d) :
-    (a + b) ⬝ x = a ⬝ x + b ⬝ x := by
+    dotQ (a + b) x = dotQ a x + dotQ b x := by
   simp [dotQ, add_mul, Finset.sum_add_distrib]
 
 theorem dotQ_smul_left (t : ℚ) (a x : QVec d) :
-    (t • a) ⬝ x = t * (a ⬝ x) := by
+    dotQ (t • a) x = t * (dotQ a x) := by
   simp [dotQ, Finset.mul_sum, mul_assoc]
 
 theorem dotQ_smul_right (t : ℚ) (a x : QVec d) :
-    a ⬝ (t • x) = t * (a ⬝ x) := by
+    dotQ a (t • x) = t * (dotQ a x) := by
   rw [dotQ_comm, dotQ_smul_left, dotQ_comm x a]
 
 theorem dotQ_neg_left (a x : QVec d) :
-    (-a) ⬝ x = -(a ⬝ x) := by
+    dotQ (-a) x = -(dotQ a x) := by
   simp [dotQ, Finset.sum_neg_distrib]
 
 theorem dotQ_sum_left {I : Type*} [Fintype I]
     (a : I → QVec d) (x : QVec d) :
-    (∑ i, a i) ⬝ x = ∑ i, a i ⬝ x := by
+    dotQ (∑ i, a i) x = ∑ i, dotQ (a i) x := by
   classical
   simp only [dotQ, Finset.sum_apply, Finset.sum_mul]
   exact Finset.sum_comm
 
 theorem dotQ_single (j : Fin d) (t : ℚ) (x : QVec d) :
-    (Pi.single j t) ⬝ x = t * x j := by
+    dotQ (Pi.single j t) x = t * x j := by
   classical
   simp [dotQ, Pi.single_apply]
 
@@ -94,7 +93,7 @@ theorem cons_head_tail (x : QVec (d + 1)) :
   refine Fin.cases ?_ (fun j => ?_) i <;> rfl
 
 theorem dotQ_cons (a : QVec (d + 1)) (t : ℚ) (x : QVec d) :
-    a ⬝ Fin.cons t x = a 0 * t + tail a ⬝ x := by
+    dotQ a (Fin.cons t x) = a 0 * t + dotQ (tail a) x := by
   -- CHECK: `Fin.sum_univ_succ`.
   simp [dotQ, Fin.sum_univ_succ, tail]
 
@@ -245,7 +244,7 @@ def mixVec {R : Type u} [Fintype R]
 theorem mixVec_dot {R : Type u} [Fintype R]
     (a : R → ℚ) (B : R → QVec d)
     (s : FMIndex a) (x : QVec d) :
-    mixVec a B s ⬝ x = mix a (fun r => B r ⬝ x) s := by
+    dotQ (mixVec a B s) x = mix a (fun r => dotQ (B r) x) s := by
   classical
   simp only [mixVec, mix, dotQ, Finset.sum_mul,
     Finset.mul_sum, mul_assoc]
@@ -259,8 +258,8 @@ def fmA {R : Type u} [Fintype R]
 theorem fmA_dot {R : Type u} [Fintype R]
     (A : R → QVec (d + 1))
     (s : FMIndex (fun r => A r 0)) (x : QVec d) :
-    fmA A s ⬝ x =
-      mix (fun r => A r 0) (fun r => tail (A r) ⬝ x) s :=
+    dotQ (fmA A s) x =
+      mix (fun r => A r 0) (fun r => dotQ (tail (A r)) x) s :=
   mixVec_dot _ _ _ _
 
 /-- Combining eliminated rows composes their certificates. -/
@@ -274,13 +273,13 @@ theorem mix_sum {R : Type u} [Fintype R]
 
 theorem fm_eliminate_at {R : Type u} [Fintype R]
     (A : R → QVec (d + 1)) (c : R → ℚ) (x : QVec d) :
-    (∃ t : ℚ, ∀ r, A r ⬝ Fin.cons t x ≤ c r) ↔
-      ∀ s, fmA A s ⬝ x ≤ mix (fun r => A r 0) c s := by
+    (∃ t : ℚ, ∀ r, dotQ (A r) (Fin.cons t x) ≤ c r) ↔
+      ∀ s, dotQ (fmA A s) x ≤ mix (fun r => A r 0) c s := by
   classical
   let a : R → ℚ := fun r => A r 0
-  let b : R → ℚ := fun r => c r - tail (A r) ⬝ x
+  let b : R → ℚ := fun r => c r - dotQ (tail (A r)) x
   have hrewrite :
-      (∃ t : ℚ, ∀ r, A r ⬝ Fin.cons t x ≤ c r) ↔
+      (∃ t : ℚ, ∀ r, dotQ (A r) (Fin.cons t x) ≤ c r) ↔
         ∃ t : ℚ, ∀ r, a r * t ≤ b r := by
     constructor
     · rintro ⟨t, ht⟩
@@ -326,9 +325,9 @@ theorem fm_eliminate_at {R : Type u} [Fintype R]
 
 theorem fm_eliminate {R : Type u} [Fintype R]
     (A : R → QVec (d + 1)) (c : R → ℚ) :
-    (∃ x : QVec (d + 1), ∀ r, A r ⬝ x ≤ c r) ↔
+    (∃ x : QVec (d + 1), ∀ r, dotQ (A r) x ≤ c r) ↔
       ∃ x : QVec d,
-        ∀ s, fmA A s ⬝ x ≤ mix (fun r => A r 0) c s := by
+        ∀ s, dotQ (fmA A s) x ≤ mix (fun r => A r 0) c s := by
   constructor
   · rintro ⟨x, hx⟩
     refine ⟨tail x, (fm_eliminate_at A c (tail x)).1 ?_⟩
@@ -347,7 +346,7 @@ and induction on the number of variables. -/
 theorem rational_farkas (d : ℕ) :
     ∀ {R : Type u} [Fintype R]
       (A : R → QVec d) (c : R → ℚ),
-      (∃ x : QVec d, ∀ r, A r ⬝ x ≤ c r) ∨
+      (∃ x : QVec d, ∀ r, dotQ (A r) x ≤ c r) ∨
       (∃ y : R → ℚ,
         (∀ r, 0 ≤ y r) ∧
         (∑ r, y r • A r) = 0 ∧
@@ -412,7 +411,7 @@ theorem rational_farkas (d : ℕ) :
 
 namespace MinkowskiWeylAux
 
-attribute [local instance] Classical.propDecidable
+noncomputable local instance propDecidable₂ (p : Prop) : Decidable p := Classical.propDecidable p
 
 /-- Fourier–Motzkin projection of a homogeneous rational system. The
 variables `x` are retained and the variables `z` are eliminated. -/
@@ -421,8 +420,8 @@ theorem project_halfspaces (n : ℕ) :
       (A : R → QVec n) (B : R → QVec d),
       ∃ E : Finset (QVec d),
         ∀ x : QVec d,
-          (∃ z : QVec n, ∀ r, A r ⬝ z ≤ B r ⬝ x) ↔
-            ∀ e ∈ E, 0 ≤ e ⬝ x := by
+          (∃ z : QVec n, ∀ r, dotQ (A r) z ≤ dotQ (B r) x) ↔
+            ∀ e ∈ E, 0 ≤ dotQ e x := by
   classical
   induction n with
   | zero =>
@@ -500,23 +499,23 @@ theorem mem_coneSpan_range_iff {I : Type*} [Fintype I]
       (subset_coneSpan _ ⟨i, rfl⟩)
 
 def halfspaceCone (x : QVec d) : RatCone d where
-  carrier := {a | 0 ≤ a ⬝ x}
+  carrier := {a | 0 ≤ dotQ a x}
   zero_mem' := by simp
   add_mem' := by
     intro a b ha hb
-    change 0 ≤ (a + b) ⬝ x
+    change 0 ≤ dotQ (a + b) x
     rw [dotQ_add_left]
     exact add_nonneg ha hb
   smul_mem := by
     intro t a ht ha
-    change 0 ≤ (t • a) ⬝ x
+    change 0 ≤ dotQ (t • a) x
     rw [dotQ_smul_left]
     exact mul_nonneg ht ha
 
 theorem nonneg_on_coneSpan {S : Set (QVec d)}
-    (x : QVec d) (hS : ∀ a ∈ S, 0 ≤ a ⬝ x)
+    (x : QVec d) (hS : ∀ a ∈ S, 0 ≤ dotQ a x)
     {a : QVec d} (ha : a ∈ coneSpan S) :
-    0 ≤ a ⬝ x := by
+    0 ≤ dotQ a x := by
   have hle : coneSpan S ≤ halfspaceCone x :=
     coneSpan_le.2 hS
   exact hle ha
@@ -570,7 +569,7 @@ end MinkowskiWeylAux
 theorem rational_cone_farkas {I : Type*} [Fintype I]
     (g : I → QVec d) (x : QVec d) :
     x ∈ coneSpan (Set.range g) ∨
-      ∃ e : QVec d, (∀ i, 0 ≤ e ⬝ g i) ∧ e ⬝ x < 0 := by
+      ∃ e : QVec d, (∀ i, 0 ≤ dotQ e (g i)) ∧ dotQ e x < 0 := by
   classical
   let A : Option I → QVec d
     | none => x
@@ -584,11 +583,11 @@ theorem rational_cone_farkas {I : Type*} [Fintype I]
     refine ⟨e, ?_, ?_⟩
     · intro i
       have hi := he (some i)
-      change (-g i) ⬝ e ≤ 0 at hi
+      change dotQ (-g i) e ≤ 0 at hi
       rw [dotQ_neg_left, dotQ_comm (g i) e] at hi
       linarith
     · have hi := he none
-      change x ⬝ e ≤ -1 at hi
+      change dotQ x e ≤ -1 at hi
       rw [dotQ_comm x e] at hi
       linarith
   · rcases hcertificate with ⟨y, hy, hyA, hyc⟩
@@ -622,7 +621,7 @@ coefficient variables in a finite generating presentation. -/
 theorem fg_finite_rational_halfspaces {C : RatCone d}
     (hC : C.FG) :
     ∃ E : Finset (QVec d),
-      ∀ x, x ∈ C ↔ ∀ e ∈ E, 0 ≤ e ⬝ x := by
+      ∀ x, x ∈ C ↔ ∀ e ∈ E, 0 ≤ dotQ e x := by
   classical
   rcases cone_fg_presentation hC with ⟨k, g, hg⟩
   let R := Fin d ⊕ (Fin d ⊕ Fin k)
@@ -635,7 +634,7 @@ theorem fg_finite_rational_halfspaces {C : RatCone d}
     | .inr (.inl j) => Pi.single j (-1)
     | .inr (.inr _) => 0
   have hsystem (x : QVec d) :
-      (∃ w : QVec k, ∀ r, A r ⬝ w ≤ B r ⬝ x) ↔
+      (∃ w : QVec k, ∀ r, dotQ (A r) w ≤ dotQ (B r) x) ↔
         x ∈ C := by
     rw [← hg, mem_coneSpan_range_iff]
     constructor
@@ -643,20 +642,20 @@ theorem fg_finite_rational_halfspaces {C : RatCone d}
       refine ⟨w, ?_, ?_⟩
       · intro i
         have hi := hw (.inr (.inr i))
-        change (Pi.single i (-1)) ⬝ w ≤ (0 : QVec d) ⬝ x at hi
+        change dotQ (Pi.single i (-1)) w ≤ dotQ (0 : QVec d) x at hi
         rw [dotQ_single, dotQ_zero_left] at hi
         linarith
       · ext j
         have h₁ := hw (.inl j)
         have h₂ := hw (.inr (.inl j))
         change
-          (fun i => g i j) ⬝ w ≤ (Pi.single j 1) ⬝ x at h₁
+          dotQ (fun i => g i j) w ≤ dotQ (Pi.single j 1) x at h₁
         change
-          (-(fun i => g i j)) ⬝ w ≤
-            (Pi.single j (-1)) ⬝ x at h₂
+          dotQ (-(fun i => g i j)) w ≤
+            dotQ (Pi.single j (-1)) x at h₂
         rw [dotQ_single] at h₁
         rw [dotQ_neg_left, dotQ_single] at h₂
-        have he : (fun i => g i j) ⬝ w = x j := by
+        have he : dotQ (fun i => g i j) w = x j := by
           linarith
         simpa [dotQ, Finset.sum_apply, mul_comm] using he
     · rintro ⟨w, hw, heq⟩
@@ -665,10 +664,10 @@ theorem fg_finite_rational_halfspaces {C : RatCone d}
       cases r with
       | inl j =>
           change
-            (fun i => g i j) ⬝ w ≤ (Pi.single j 1) ⬝ x
+            dotQ (fun i => g i j) w ≤ dotQ (Pi.single j 1) x
           rw [dotQ_single]
           have hj := congrFun heq j
-          have he : (fun i => g i j) ⬝ w = x j := by
+          have he : dotQ (fun i => g i j) w = x j := by
             simpa [dotQ, Finset.sum_apply, mul_comm] using hj
           rw [he]
           simp
@@ -676,17 +675,17 @@ theorem fg_finite_rational_halfspaces {C : RatCone d}
           cases r with
           | inl j =>
               change
-                (-(fun i => g i j)) ⬝ w ≤
-                  (Pi.single j (-1)) ⬝ x
+                dotQ (-(fun i => g i j)) w ≤
+                  dotQ (Pi.single j (-1)) x
               rw [dotQ_neg_left, dotQ_single]
               have hj := congrFun heq j
-              have he : (fun i => g i j) ⬝ w = x j := by
+              have he : dotQ (fun i => g i j) w = x j := by
                 simpa [dotQ, Finset.sum_apply, mul_comm] using hj
               rw [he]
               simp
           | inr i =>
               change
-                (Pi.single i (-1)) ⬝ w ≤ (0 : QVec d) ⬝ x
+                dotQ (Pi.single i (-1)) w ≤ dotQ (0 : QVec d) x
               rw [dotQ_single, dotQ_zero_left]
               linarith [hw i]
   rcases project_halfspaces k A B with ⟨E, hE⟩
@@ -737,7 +736,7 @@ theorem integer_multiple (x : QVec d) :
 
 theorem integer_normal (a : QVec d) :
     ∃ z : ZVec d, ∀ x : QVec d,
-      0 ≤ a ⬝ x ↔ 0 ≤ dotZQ z x := by
+      0 ≤ dotQ a x ↔ 0 ≤ dotZQ z x := by
   rcases integer_multiple a with ⟨N, hN, z, hz⟩
   have hNQ : (0 : ℚ) < N := by exact_mod_cast hN
   refine ⟨z, ?_⟩
@@ -751,7 +750,7 @@ theorem integer_normal (a : QVec d) :
 theorem clear_halfspace_denominators
     (E : Finset (QVec d)) :
     ∃ F : Finset (ZVec d), ∀ x : QVec d,
-      (∀ a ∈ E, 0 ≤ a ⬝ x) ↔
+      (∀ a ∈ E, 0 ≤ dotQ a x) ↔
         ∀ z ∈ F, 0 ≤ dotZQ z x := by
   classical
   choose f hf using (fun a : QVec d => integer_normal a)
@@ -854,7 +853,7 @@ theorem finite_integer_halfspaces_fg
     have hi := (mem_integerRecessionCone a p).1 hp i
     exact_mod_cast hi
   have hpolar (e : QVec d)
-      (he : ∀ p ∈ P, 0 ≤ e ⬝ zToQ p) :
+      (he : ∀ p ∈ P, 0 ≤ dotQ e (zToQ p)) :
       e ∈ D := by
     rcases rational_cone_farkas g e with hed | hsep
     · exact hed
@@ -866,7 +865,7 @@ theorem finite_integer_halfspaces_fg
         intro i
         have hi : (0 : ℚ) ≤ (dot (a i) z : ℚ) := by
           rw [← dotZQ_zToQ]
-          change 0 ≤ g i ⬝ zToQ z
+          change 0 ≤ dotQ (g i) (zToQ z)
           rw [hz, dotQ_smul_right]
           apply mul_nonneg (le_of_lt hNQ)
           rw [dotQ_comm]
@@ -874,7 +873,7 @@ theorem finite_integer_halfspaces_fg
         exact_mod_cast hi
       have hh := he z hzP
       rw [hz, dotQ_smul_right, dotQ_comm e v] at hh
-      have hnegative : (N : ℚ) * (v ⬝ e) < 0 :=
+      have hnegative : (N : ℚ) * (dotQ v e) < 0 :=
         mul_neg_of_pos_of_neg hNQ hve
       exact (not_lt_of_ge hh hnegative).elim
   rcases cone_fg_presentation hH with ⟨m, b, hb⟩
@@ -884,9 +883,9 @@ theorem finite_integer_halfspaces_fg
     · rwa [hb] at hxb
     · rcases hsep with ⟨e, he, hex⟩
       have heH (v : QVec d) (hv : v ∈ H) :
-          0 ≤ e ⬝ v := by
+          0 ≤ dotQ e v := by
         rw [← hb] at hv
-        have hh : 0 ≤ v ⬝ e :=
+        have hh : 0 ≤ dotQ v e :=
           nonneg_on_coneSpan e
             (by
               rintro _ ⟨i, rfl⟩
@@ -898,7 +897,7 @@ theorem finite_integer_halfspaces_fg
         apply hpolar
         intro p hp
         exact heH (zToQ p) (zToQ_mem_coneOf hp)
-      have hnonnegative : 0 ≤ e ⬝ x := by
+      have hnonnegative : 0 ≤ dotQ e x := by
         apply nonneg_on_coneSpan x ?_ heD
         rintro _ ⟨i, rfl⟩
         exact (hdesc x).1 hx i

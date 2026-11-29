@@ -78,7 +78,6 @@ instance : SetLike (RatCone d) (QVec d) where
         cases hCD
         rfl
 
-@[ext]
 theorem ext {C D : RatCone d}
     (h : ∀ x : QVec d, x ∈ C ↔ x ∈ D) :
     C = D :=

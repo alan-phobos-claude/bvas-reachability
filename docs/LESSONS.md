@@ -2,6 +2,21 @@
 
 These are collected from the sessions of 2026-11-27 and 2026-11-28, which covered M1–M3 and M4.1–M4.4, M4.8 and parts of M4.3. Read this before drafting or fixing Lean here, and paste the relevant parts into Astra briefs.
 
+## Submission rules: keep every file lint-clean (added 2026-11-29)
+
+The whole development is submitted to lefttosolve.com as **one flattened file** (`scripts/flatten.py`, dry run in the
+`submission` workflow), and the site's linter rejects these anywhere outside comments:
+- **attributes other than `@[simp]` / `@[local simp]`** (no `@[ext]`, `@[reducible]`, `@[simps]`, ...), and the
+  `attribute` command. For a local classical instance, write
+  `noncomputable local instance propDecidableN (p : Prop) : Decidable p := Classical.propDecidable p` (unique name).
+- **`notation`, `infix`/`infixl`/`infixr`, `prefix`, `postfix`, `macro`, `syntax`, `elab`** (also as the start of
+  an identifier, e.g. `elabFoo`, `macroStep`) and **any `#` command** (`#check`, `#print`, `#eval`).
+- **`set_option`** except numeric `maxHeartbeats`/`maxRecDepth`/`synthInstance.*` with `in`.
+- **double-quote characters** and the words **`axioms`, `axiom`, `meta`, `IO`, `partial`, `opaque`, `unsafe`**. The
+  statement's `Bvas` has a field called `axioms`: write **`b.1`**, never `b.axioms`, and build one with
+  **`Bvas.mk ax un bin`**, never `{ axioms := … }`.
+- Imports: only `BvasReach.*`, `FormalConjectures.Paper.BranchingVAS` and `Mathlib.*`.
+
 ## Workflow that works
 
 - **Astra drafts, Opus fixes.** A high-effort Astra call writes a whole module (400–1,400 lines) from an inlined brief. Opus then compiles it and fixes it.

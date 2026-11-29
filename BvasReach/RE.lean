@@ -21,16 +21,16 @@ abbrev Raw := ℕ × Rows × Rows × Rows × VecCode
 
 def pack (p : Input) : Raw :=
   (p.1,
-   p.2.1.axioms.map List.ofFn,
+   p.2.1.1.map List.ofFn,
    p.2.1.unaryRules.map List.ofFn,
    p.2.1.binaryRules.map List.ofFn,
    List.ofFn p.2.2)
 
 def unpack (q : Raw) : Input :=
   ⟨q.1,
-   ({ axioms := q.2.1.map (vecOfList q.1)
-      unaryRules := q.2.2.1.map (vecOfList q.1)
-      binaryRules := q.2.2.2.1.map (vecOfList q.1) },
+   (Bvas.mk (q.2.1.map (vecOfList q.1))
+      (q.2.2.1.map (vecOfList q.1))
+      (q.2.2.2.1.map (vecOfList q.1)),
     vecOfList q.1 q.2.2.2.2)⟩
 
 @[simp]
@@ -263,7 +263,7 @@ theorem layer_sound {q : Raw} {n : ℕ} {v : VecCode}
       change v ∈ (q.2.1.map (normalize q.1)).filter nonneg at hv
       rcases List.mem_filter.mp hv with ⟨hv, hcfg⟩
       rcases List.mem_map.mp hv with ⟨a, ha, rfl⟩
-      have hmem : vecOfList q.1 a ∈ (unpack q).2.1.axioms := by
+      have hmem : vecOfList q.1 a ∈ (unpack q).2.1.1 := by
         change vecOfList q.1 a ∈ q.2.1.map (vecOfList q.1)
         exact List.mem_map.mpr ⟨a, ha, rfl⟩
       have hpos : 0 ≤ vecOfList q.1 a := by

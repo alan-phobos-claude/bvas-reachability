@@ -1,0 +1,89 @@
+# Dry run of the final lefttosolve.com submission: flatten the development into the one file the site accepts
+# (scripts/flatten.py), run the site's own linter on it, then compile it the way the site does (tools/check.sh in
+# lefttosolve2/open-math-agents: `timeout 1800 lake env lean <file>`, then `#print axioms OMA.solution`).
+# Measures what the site limits: size (512 KiB unless listed in tools/large_proofs.txt), compile time (30 min) and
+# memory (~7 GB). The `sorry` lint error and `sorryAx` are expected until M4.6 is proved.
+name: submission
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    branches: [main]
+    paths: [scripts/flatten.py, .github/workflows/submission.yml]
+permissions:
+  contents: read
+concurrency:
+  group: submission
+  cancel-in-progress: true
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: false
+      - name: Build the statement module
+        run: lake build FormalConjectures.Paper.BranchingVAS
+      - name: Flatten
+        run: |
+          mkdir -p sub
+          python3 -I scripts/flatten.py sub/BranchingVAS.reachability_decidable.lean 2>&1 | tee flatten.txt
+      - name: Site linter
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/lefttosolve2/open-math-agents up
+          git -C up sparse-checkout set tools data
+          mkdir -p up/proofs && cp sub/BranchingVAS.reachability_decidable.lean up/proofs/
+          (cd up && python3 -I tools/lint.py proofs/BranchingVAS.reachability_decidable.lean data/catalog.json) > lint.json || true
+          cat lint.json
+      - name: Compile like the site (timeout 45 min here; the site stops at 30)
+        id: compile
+        run: |
+          { cat sub/BranchingVAS.reachability_decidable.lean; printf '\n#print axioms OMA.solution\n'; } > sub/Check.lean
+          set +e
+          /usr/bin/time -v -o time.txt timeout 2700 lake env lean sub/Check.lean > compile.log 2>&1
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          tail -40 compile.log
+      - name: Report
+        if: always()
+        env:
+          RC: ${{ steps.compile.outputs.rc }}
+        run: |
+          python3 -I - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, re
+          def read(p):
+              try: return open(p, encoding="utf-8", errors="replace").read()
+              except OSError: return ""
+          size = os.path.getsize("sub/BranchingVAS.reachability_decidable.lean") / 1024
+          lint = json.loads(read("lint.json") or "{}")
+          t, log = read("time.txt"), read("compile.log")
+          wall = re.search(r"Elapsed \(wall clock\) time.*?: (\S+)", t)
+          rss = re.search(r"Maximum resident set size \(kbytes\): (\d+)", t)
+          ax = re.search(r"'OMA\.solution' (does not depend on any axioms|depends on axioms: \[(.*?)\])", log, re.S)
+          errors = len(re.findall(r": error", log))
+          rc = os.environ.get("RC", "")
+          print("## Submission dry run\n")
+          print("| | value | site limit |\n|---|---|---|")
+          print(f"| size | {size:.0f} KiB | 512 KiB (more via tools/large_proofs.txt, at most 4096) |")
+          print(f"| lint | {'ok' if lint.get('ok') else '; '.join(lint.get('errors', ['did not run']))} | sorry expected until M4.6 |")
+          print(f"| compile | {'timed out (45 min)' if rc == '124' else ('ok' if rc == '0' else 'exit ' + rc)}, {errors} errors | |")
+          print(f"| wall time | {wall.group(1) if wall else '?'} | 30 min |")
+          print(f"| peak memory | {int(rss.group(1)) / 1048576:.2f} GiB | about 7 GB |" if rss else "| peak memory | ? | about 7 GB |")
+          print(f"| axioms of OMA.solution | {(ax.group(2) or 'none') if ax else 'not reached'} | propext, Classical.choice, Quot.sound |")
+          EOF
+          cat "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: submission
+          path: |
+            sub/BranchingVAS.reachability_decidable.lean
+            lint.json
+            compile.log
+            time.txt

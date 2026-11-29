@@ -38,7 +38,7 @@ theorem toZ_toN {v : Fin d → ℤ} (hv : 0 ≤ v) : toZ (toN v) = v := by
 /-- `I ⊆ ℕ^d` is an inductive invariant of `b`: it contains the nonnegative axioms and is closed
 under every rule application whose result is nonnegative. -/
 def IsInductive (b : Bvas d) (I : Set (Fin d → ℕ)) : Prop :=
-  (∀ a ∈ b.axioms, ∀ w, toZ w = a → w ∈ I) ∧
+  (∀ a ∈ b.1, ∀ w, toZ w = a → w ∈ I) ∧
   (∀ v ∈ I, ∀ r ∈ b.unaryRules, ∀ w, toZ w = toZ v + r → w ∈ I) ∧
   (∀ v₁ ∈ I, ∀ v₂ ∈ I, ∀ r ∈ b.binaryRules, ∀ w, toZ w = toZ v₁ + toZ v₂ + r → w ∈ I)
 
