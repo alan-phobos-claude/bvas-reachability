@@ -24,6 +24,11 @@ import BvasReach.M4.Amalgamation
 import BvasReach.M4.Asymptotic
 import BvasReach.M4.Geometry.VAS
 import BvasReach.M4.Geometry.Transfer
+import BvasReach.M4.Geometry.VAS.Runs
+import BvasReach.M4.Geometry.VAS.Production
+import BvasReach.M4.Geometry.VAS.Circulation
+import BvasReach.M4.Geometry.VAS.TransformerCone
+import BvasReach.M4.Geometry.VAS.Masked
 import BvasReach.M4.Geometry.VASReach
 import BvasReach.M4.Geometry.Section.Extend
 import BvasReach.M4.Geometry.Section.Depth
