@@ -672,7 +672,7 @@ theorem bottom_zero_residual (hΓ : IsBottomSCC s.nodes Γ) (e : BottomExpansion
     Submodule.subset_span (zToQ_mem_coneOf hq)
   rw [hspan] at hlin
   have hq0 : q = 0 :=
-    zToQ_injective ((Submodule.mem_bot.mp hlin).trans (map_zero zToQ).symm)
+    zToQ_injective (((Submodule.mem_bot _).mp hlin).trans (map_zero zToQ).symm)
   have hyx : y = x := by
     apply natToInt_injective
     simpa only [hq0, sub_zero] using heq
