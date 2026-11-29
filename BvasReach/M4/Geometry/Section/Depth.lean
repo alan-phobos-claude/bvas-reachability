@@ -79,31 +79,166 @@ def HasRepresentative (S : Finset (IRun b)) (α : IRun b) : Prop :=
 the target and the number of nodes. -/
 theorem support_congr (S : Finset (IRun b)) {α β : IRun b}
     (h : SameTargetSize α β) : support S α = support S β := by
-  sorry
+  classical
+  obtain ⟨ht, hs⟩ := h
+  apply Finset.ext
+  intro σ
+  simp only [support, Finset.mem_filter, SameTargetSize, ht, hs]
 
 /-- arXiv:2609.15869, Lemma 4.1, plan §2. A basis element below the
 whole run witnesses nonempty support. -/
 theorem support_nonempty {S : Finset (IRun b)} (hS : IsRunBasis S)
     (α : IRun b) : (support S α).Nonempty := by
-  sorry
+  classical
+  obtain ⟨σ, hσ, hemb⟩ := hS α
+  refine ⟨σ, ?_⟩
+  simp only [support, Finset.mem_filter]
+  exact ⟨hσ, α, α, ⟨rfl, rfl⟩, subrun_refl α.val, hemb⟩
+
+private theorem depthD1_replace_equivalent_subrun {α β γ : IRun b}
+    (h : Subrun α.val β.val) (heq : SameTargetSize α γ) :
+    ∃ δ : IRun b, SameTargetSize β δ ∧ Subrun γ.val δ.val := by
+  rcases α with ⟨⟨x, p⟩, hp⟩
+  rcases β with ⟨⟨y, q⟩, hq⟩
+  rcases γ with ⟨⟨z, t⟩, ht⟩
+  change x = z ∧ p.size = t.size at heq
+  obtain ⟨hx, hs⟩ := heq
+  subst z
+  change ∃ C : Context b x y, C.plug p = q at h
+  obtain ⟨C, hplug⟩ := h
+  subst q
+  change LeavesIn (Initial b) (C.plug p).src at hq
+  have hside : C.SideIn (Initial b) :=
+    C.sideIn_of_leavesIn_plug p hq
+  refine ⟨⟨⟨y, C.plug t⟩, C.leavesIn_plug hside t ht⟩,
+    ⟨rfl, ?_⟩, ⟨C, rfl⟩⟩
+  change (C.plug p).size = (C.plug t).size
+  rw [C.size_plug p, C.size_plug t, hs]
 
 /-- arXiv:2609.15869, Lemma 4.1, plan §2. Plug an equivalent
 representative into the context witnessing the subrun. -/
 theorem support_subset_of_subrun (S : Finset (IRun b)) {α β : IRun b}
     (h : Subrun α.val β.val) : support S α ⊆ support S β := by
-  sorry
+  classical
+  intro σ hσ
+  simp only [support, Finset.mem_filter] at hσ ⊢
+  obtain ⟨hmem, γ, τ, heq, hτ, hemb⟩ := hσ
+  obtain ⟨δ, hβδ, hγδ⟩ := depthD1_replace_equivalent_subrun h heq
+  exact ⟨hmem, δ, τ, hβδ, subrun_trans hτ hγδ, hemb⟩
+
+private theorem depthD1_of_mem_childrenOf {x : NVec d}
+    (p : Derivation b x) (hp : LeavesIn (Initial b) p.src)
+    (γ : IRun b) (hγ : γ ∈ childrenOf p hp) :
+    Subrun γ.val ⟨x, p⟩ ∧ γ.size < p.size := by
+  cases p with
+  | leaf c =>
+      simp [childrenOf] at hγ
+  | unary r hr p hw =>
+      simp only [childrenOf, List.mem_cons, List.not_mem_nil, or_false] at hγ
+      subst γ
+      refine ⟨subrun_unary, ?_⟩
+      change p.size < p.size + 1
+      omega
+  | binary r hr p q hw =>
+      simp only [childrenOf, List.mem_cons, List.not_mem_nil, or_false] at hγ
+      rcases hγ with hleft | hright
+      · subst γ
+        refine ⟨subrun_left, ?_⟩
+        change p.size < p.size + q.size + 1
+        omega
+      · subst γ
+        refine ⟨subrun_right, ?_⟩
+        change q.size < p.size + q.size + 1
+        omega
 
 /-- arXiv:2609.15869, Lemma 4.1, Claim 3, plan §2. Every indexed
 child is an actual subrun and lies within the strong induction hypothesis. -/
 theorem child_subrun_size (α : IRun b) (i : Slot α) :
     Subrun (child α i).val α.val ∧ (child α i).size < α.size := by
-  sorry
+  exact depthD1_of_mem_childrenOf α.val.2 α.property (child α i)
+    (List.get_mem (children α) i)
 
 /-- arXiv:2609.15869, Lemma 4.1, Claim 3, plan §2. Choose a representative
 minimizing the number of outside child occurrences. -/
 theorem exists_minimal_outside (F : Finset (NVec d)) (α : IRun b) :
     ∃ β : IRun b, SameTargetSize α β ∧ MinimalOutside F β := by
-  sorry
+  classical
+  let P : ℕ → Prop := fun n =>
+    ∃ γ : IRun b, SameTargetSize α γ ∧ outsideCount F γ = n
+  have hex : ∃ n, P n :=
+    ⟨outsideCount F α, α, ⟨rfl, rfl⟩, rfl⟩
+  obtain ⟨β, hαβ, hcount⟩ := Nat.find_spec hex
+  refine ⟨β, hαβ, ?_⟩
+  intro γ hβγ
+  have hαγ : SameTargetSize α γ :=
+    ⟨hαβ.1.trans hβγ.1, hαβ.2.trans hβγ.2⟩
+  rw [hcount]
+  exact Nat.find_min' hex (show P (outsideCount F γ) from ⟨γ, hαγ, rfl⟩)
+
+private theorem d2_distinct_slot_data (α : IRun b) (i j : Slot α)
+    (hne : i ≠ j) :
+    ∃ r ∈ b.binaryRules,
+      toZ α.tgt = toZ (child α i).tgt + toZ (child α j).tgt + r ∧
+      α.size = (child α i).size + (child α j).size + 1 ∧
+      (children α = [child α i, child α j] ∨
+       children α = [child α j, child α i]) := by
+  rcases α with ⟨⟨w, p⟩, hp⟩
+  cases p with
+  | leaf c =>
+    exact Fin.elim0 (show Fin 0 from i)
+  | unary r hr p hw =>
+    have hij : (i : Fin 1) = j := Subsingleton.elim _ _
+    exact (hne hij).elim
+  | binary r hr p q hw =>
+    rcases i with ⟨m, hm⟩
+    rcases j with ⟨n, hn⟩
+    change m < 2 at hm
+    change n < 2 at hn
+    have hmn : m ≠ n := fun h => hne (Fin.ext h)
+    have horder : (m = 0 ∧ n = 1) ∨ (m = 1 ∧ n = 0) := by
+      omega
+    rcases horder with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact ⟨r, hr, hw, rfl, Or.inl rfl⟩
+    · refine ⟨r, hr, ?_, ?_, Or.inr rfl⟩
+      · exact hw.trans (congrArg (fun z : ZVec d => z + r)
+          (add_comm (toZ p.rootTarget) (toZ q.rootTarget)))
+      · exact congrArg (fun k : ℕ => k + 1) (Nat.add_comm p.size q.size)
+
+private theorem d2_pair_outside_count (F : Finset (NVec d))
+    {α u v : IRun b}
+    (h : children α = [u, v] ∨ children α = [v, u]) :
+    outsideCount F α =
+      (if u.tgt ∈ F then 0 else 1) + (if v.tgt ∈ F then 0 else 1) := by
+  classical
+  rcases h with h | h <;>
+    by_cases hu : u.tgt ∈ F <;>
+    by_cases hv : v.tgt ∈ F <;>
+    simp [outsideCount, h, List.filter_cons, hu, hv]
+
+private theorem d2_recipient_balance {S : Finset (IRun b)}
+    {p q σ : IRun b} (hemb : IRunEmb σ q) (hsupp : σ ∈ support S p) :
+    ∃ u : IRun b, σ.tgt ∈ basisTargets S ∧
+      toZ p.tgt + toZ q.tgt = toZ u.tgt + toZ σ.tgt ∧
+      p.size + q.size = u.size + σ.size := by
+  classical
+  unfold support at hsupp
+  obtain ⟨hσS, rep, τ, ⟨ht, hs⟩, hsub, hστ⟩ :=
+    Finset.mem_filter.mp hsupp
+  obtain ⟨γ, hτγ, _, hat, has⟩ := irun_amalgamation_size hστ hemb
+  obtain ⟨u, _, hrt, hrs⟩ :=
+    replace_subrun_embedding_size (α := τ) (β := rep) (α' := γ) hsub hτγ
+  refine ⟨u, ?_, ?_, ?_⟩
+  · unfold basisTargets
+    exact Finset.mem_image.mpr ⟨σ, hσS, rfl⟩
+  · change toZ σ.tgt + toZ γ.tgt = toZ τ.tgt + toZ q.tgt at hat
+    change toZ u.tgt - toZ rep.tgt = toZ γ.tgt - toZ τ.tgt at hrt
+    rw [← ht] at hrt
+    funext k
+    have ha := congrFun hat k
+    have hr := congrFun hrt k
+    simp only [Pi.add_apply, Pi.sub_apply] at ha hr ⊢
+    omega
+  · omega
 
 /-- arXiv:2609.15869, Lemmas 3.4 and 4.1, Figure 4, plan §2.
 Amalgamate at the witnessed occurrence in the representative of child `i`
@@ -116,7 +251,50 @@ theorem transfer_to_sibling {S : Finset (IRun b)} (α : IRun b)
     (hsupp : σ ∈ support S (child α i)) :
     ∃ β : IRun b, SameTargetSize α β ∧
       outsideCount (basisTargets S) β < outsideCount (basisTargets S) α := by
-  sorry
+  classical
+  obtain ⟨r, hr, hw, hs, hchildren⟩ := d2_distinct_slot_data α i j hne
+  obtain ⟨u, hσF, htargets, hsizes⟩ := d2_recipient_balance hemb hsupp
+  have hw' : toZ α.tgt = toZ u.tgt + toZ σ.tgt + r :=
+    hw.trans (congrArg (fun z : ZVec d => z + r) htargets)
+  let β : IRun b :=
+    ⟨⟨α.tgt, .binary r hr u.val.2 σ.val.2 hw'⟩,
+      (leavesIn_append (Initial b) u.val.2.src σ.val.2.src).mpr
+        ⟨u.property, σ.property⟩⟩
+  have hβ : children β = [u, σ] := rfl
+  refine ⟨β, ⟨rfl, ?_⟩, ?_⟩
+  · change α.size = u.size + σ.size + 1
+    exact hs.trans (congrArg (fun k : ℕ => k + 1) hsizes)
+  · have hold : outsideCount (basisTargets S) α = 2 := by
+      rw [d2_pair_outside_count (basisTargets S) hchildren]
+      simp [hi, hj]
+    rw [hold, d2_pair_outside_count (basisTargets S) (Or.inl hβ)]
+    by_cases hu : u.tgt ∈ basisTargets S <;> simp [hu, hσF]
+
+private theorem d2_other_outside_slot (F : Finset (NVec d)) (α : IRun b)
+    (htwo : 2 ≤ outsideCount F α) (i : Slot α) :
+    ∃ j : Slot α, i ≠ j ∧ (child α i).tgt ∉ F ∧ (child α j).tgt ∉ F := by
+  classical
+  have hbound : outsideCount F α ≤ (children α).length := by
+    unfold outsideCount
+    exact List.length_filter_le _ _
+  have hlen : 2 ≤ (children α).length := htwo.trans hbound
+  obtain ⟨j, hne⟩ : ∃ j : Slot α, i ≠ j := by
+    by_cases hz : i.val = 0
+    · refine ⟨⟨1, by omega⟩, ?_⟩
+      intro hij
+      have h1 : i.val = 1 := congrArg Fin.val hij
+      omega
+    · refine ⟨⟨0, by omega⟩, ?_⟩
+      intro hij
+      exact hz (congrArg Fin.val hij)
+  obtain ⟨_, _, _, _, hchildren⟩ := d2_distinct_slot_data α i j hne
+  rw [d2_pair_outside_count F hchildren] at htwo
+  refine ⟨j, hne, ?_⟩
+  by_cases hi : (child α i).tgt ∈ F
+  · by_cases hj : (child α j).tgt ∈ F <;> simp [hi, hj] at htwo
+  · refine ⟨hi, ?_⟩
+    intro hj
+    simp [hi, hj] at htwo
 
 /-- arXiv:2609.15869, Lemma 4.1, Claim 3, plan §2. A basis element
 below the other child witnesses strict inclusion at a minimizing binary root. -/
@@ -124,7 +302,20 @@ theorem child_support_strict {S : Finset (IRun b)} (hS : IsRunBasis S)
     (α : IRun b) (hm : MinimalOutside (basisTargets S) α)
     (htwo : 2 ≤ outsideCount (basisTargets S) α) (i : Slot α) :
     support S (child α i) ⊂ support S α := by
-  sorry
+  classical
+  obtain ⟨j, hne, hi, hj⟩ :=
+    d2_other_outside_slot (basisTargets S) α htwo i
+  obtain ⟨σ, hσS, hemb⟩ := hS (child α j)
+  have hparent : σ ∈ support S α := by
+    unfold support
+    exact Finset.mem_filter.mpr
+      ⟨hσS, α, child α j, ⟨rfl, rfl⟩, (child_subrun_size α j).1, hemb⟩
+  refine ⟨support_subset_of_subrun S (α := child α i) (β := α)
+    (child_subrun_size α i).1, ?_⟩
+  intro hback
+  obtain ⟨β, heq, hlt⟩ :=
+    transfer_to_sibling α i j hne hi hj hemb (hback hparent)
+  exact (not_lt_of_ge (hm β heq)) hlt
 
 /-- arXiv:2609.15869, Lemma 4.1, Claim 3, first case, plan §2.
 Cut all children in `F` and use the representative of the sole survivor
