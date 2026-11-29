@@ -82,6 +82,8 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `simp` with `Fin.append_right` leaves `Fin.append u v (j.addNat d)` on `Fin (d + d)` (simp turned `natAdd d j` into `addNat`) | Use `simp only [..., Fin.append_right]` per `Fin.addCases` branch, then `push_cast <;> ring`. |
 | `rw [sub_eq_add_neg, add_comm]` on `ZVec (d + d)`: "motive is not type correct" | `exact sub_eq_neg_add z w`. |
 | `rw [Context.src_plug]` finds no `(Context.plug ?C ?ρ).src` though one is displayed (sigma-run indices) | `convert hmem using 1; exact Context.src_plug C k.2`. |
+| `simp only [support, Finset.mem_filter, ht, hs]` proves one side of a `Finset.filter` iff but leaves `σ ∈ {x ∈ S \| …}` on the other (rewriting `ht` under the filter first) | Two calls: `simp only [support, Finset.mem_filter]`, then `simp only [SameTargetSize, ht, hs]`. |
+| `Subsingleton (Slot ⟨⟨w, .unary …⟩, hp⟩)` not found (the `Fin` length is not reduced) | `have : i.val < 1 := i.isLt`, same for `j`, then `Fin.ext (by omega)`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering

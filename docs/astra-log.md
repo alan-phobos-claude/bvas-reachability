@@ -34,3 +34,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-29 | high | M4.6 section-half skeleton (`m46-skel-section`: `Geometry/Section/{Extend,Depth,VASS,BoundedDepth}.lean`, 592 lines, 29 sorries; `bvas_reach_isVASSection` assembled; arXiv:2609.15869 Thm 5.3). **0 errors on the first CI run** (46319056918), lint-clean | ~64,868 |
 | 2026-11-29 | high | M4.6 section-half proofs, 13 batches queued 23:10 (`m46-sec-e1/e2` Extend, `d1`–`d4` Depth, `v1`–`v5` VASS, `b1/b2` BoundedDepth; batch plan in docs/M4.6-section-skeleton.md) | queued |
 | 2026-11-29 | high | M4.6 VAS-half skeleton (`m46-skel-vas`: `Geometry/VAS/*.lean`, assembly of `vas_reach_inter_almostSemilinear`, Leroux 2012 §§4–6). Queued 19:40 behind the Codex 5-hour reset | queued |
+| 2026-11-29 | high | M4.6 Depth proofs, batches d1 and d2 (`m46-sec-d1/d2`, 7 proofs, +200 lines): 2 errors, then 0 | ~106,868 |
