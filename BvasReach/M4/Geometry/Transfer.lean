@@ -58,6 +58,7 @@ theorem section_inter_almostSemilinear (hV : VASGeometry) {X : Set (NVec d)}
     · rintro ⟨w, ⟨hw, ⟨y, hy, rfl⟩⟩, rfl⟩
       have ey : (fun i => Fin.append y z (Fin.castAdd e i)) = y :=
         funext fun i => Fin.append_left _ _ i
+      show (fun i => Fin.append y z (Fin.castAdd e i)) ∈ X ∩ S
       rw [ey]
       exact ⟨(hXV y).2 hw, hy⟩
     · rintro ⟨hx, hxS⟩
