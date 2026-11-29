@@ -57,6 +57,12 @@ These are collected from the sessions of 2026-11-27 and 2026-11-28, which covere
 | `add_le_add_left h a` gives `b + a ≤ c + a` in this Mathlib (the argument is added on the **right**) | Write `add_le_add (le_refl a) h` for `a + b ≤ a + c`; it is unambiguous. |
 | `{a} + ↑P` vs `a +ᵥ ↑P` (from `isLinearSet_iff_exists_fg_eq_vadd`): `simpa [Set.singleton_add]` fails | `rw [hs, Set.singleton_add]; ext x; simp only [Set.mem_vadd_set, Set.mem_image, vadd_eq_add, SetLike.mem_coe]`. |
 | `⟨i, p⟩.snd` left unreduced after `obtain` from a sigma-typed lemma, so `ac_rfl` fails | `dsimp only at h` right after the `obtain`. Same for functions defined by matching on `.inr ⟨i, p⟩`: `simp only [f]` first. |
+| `Unknown identifier coneSpan_range_fg` / `mem_coneSpan_range_iff` / `coneOf_le_of_mem` | They live in `namespace MinkowskiWeylAux`: write `MinkowskiWeylAux.coneOf_le_of_mem` etc. Put this in briefs. |
+| `simpa only [..., if_pos rfl]` leaves `if True then a else t` | Add `↓reduceIte` to the simp set. |
+| `simp only [helperDef, ...]` on an iff leaves `(fun j => if j = i then 1 else 0)` vs `helperDef i` (`One.one` vs literal `1`) | Finish with `exact Iff.rfl`. |
+| `subst x` with both `heq : a = x` and `hax : e = x` in context substitutes the wrong one | `rw [← heq]` instead. |
+| `whnf` timeout on `exact lemma` whose goal is an `AddSubmonoid` `≤` from `iSup_le` (lattice-instance unfolding) | Go through membership: `intro z hz; exact lemma hz`; for `≤ ⨆` use `AddSubmonoid.mem_iSup_of_mem (S := f) i hz`. |
+| `image_addMonoidHom f` gives `(fun x => f (natToInt x)) '' S`, goal has `natToInt (projectXY x)` (defeq) | `simp only [...] at hs ⊢; exact hs` rather than `simpa`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering
