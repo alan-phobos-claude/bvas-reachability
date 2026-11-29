@@ -42,12 +42,24 @@ jobs:
           mkdir -p up/proofs && cp sub/BranchingVAS.reachability_decidable.lean up/proofs/
           (cd up && python3 -I tools/lint.py proofs/BranchingVAS.reachability_decidable.lean data/catalog.json) > lint.json || true
           cat lint.json
-      - name: Compile like the site (timeout 45 min here; the site stops at 30)
+      # The site's batch checker (tools/batch_check.sh) runs each check in a cgroup with MemoryMax=6G and no swap
+      # (CHECK_MEM in tools/batch_check_yml.py); exit 137 there is "out of memory". Same cap here, so the result
+      # counts reclaimable page cache the way the kernel does, not raw RSS. A baseline (the statement import alone)
+      # shows how much of the peak is ours.
+      - name: Baseline (the statement import alone, same cap)
+        run: |
+          printf 'import FormalConjectures.Paper.BranchingVAS\n' > sub/Base.lean
+          set +e
+          sudo -n systemd-run --quiet --scope -p MemoryMax=6G -p MemorySwapMax=0 --uid="$(id -u)" --gid="$(id -g)" -- \
+            /usr/bin/time -v -o base-time.txt env PATH="$PATH" HOME="$HOME" lake env lean sub/Base.lean > base.log 2>&1
+          echo "baseline exit $?"; grep -E 'Elapsed|Maximum resident' base-time.txt
+      - name: Compile like the site (6G cap; timeout 45 min here, the site stops at 30)
         id: compile
         run: |
           { cat sub/BranchingVAS.reachability_decidable.lean; printf '\n#print axioms OMA.solution\n'; } > sub/Check.lean
           set +e
-          /usr/bin/time -v -o time.txt timeout 2700 lake env lean sub/Check.lean > compile.log 2>&1
+          sudo -n systemd-run --quiet --scope -p MemoryMax=6G -p MemorySwapMax=0 --uid="$(id -u)" --gid="$(id -g)" -- \
+            /usr/bin/time -v -o time.txt env PATH="$PATH" HOME="$HOME" timeout 2700 lake env lean sub/Check.lean > compile.log 2>&1
           echo "rc=$?" >> "$GITHUB_OUTPUT"
           tail -40 compile.log
       - name: Report
@@ -65,6 +77,7 @@ jobs:
           t, log = read("time.txt"), read("compile.log")
           wall = re.search(r"Elapsed \(wall clock\) time.*?: (\S+)", t)
           rss = re.search(r"Maximum resident set size \(kbytes\): (\d+)", t)
+          base = re.search(r"Maximum resident set size \(kbytes\): (\d+)", read("base-time.txt"))
           ax = re.search(r"'OMA\.solution' (does not depend on any axioms|depends on axioms: \[(.*?)\])", log, re.S)
           errors = len(re.findall(r": error", log))
           rc = os.environ.get("RC", "")
@@ -72,9 +85,11 @@ jobs:
           print("| | value | site limit |\n|---|---|---|")
           print(f"| size | {size:.0f} KiB | 512 KiB (more via tools/large_proofs.txt, at most 4096) |")
           print(f"| lint | {'ok' if lint.get('ok') else '; '.join(lint.get('errors', ['did not run']))} | sorry expected until M4.6 |")
-          print(f"| compile | {'timed out (45 min)' if rc == '124' else ('ok' if rc == '0' else 'exit ' + rc)}, {errors} errors | |")
+          verdict = {"0": "ok", "124": "timed out (45 min)", "137": "killed: over the 6G cap"}.get(rc, "exit " + rc)
+          print(f"| compile, under the site's 6G cgroup cap | {verdict}, {errors} errors | must finish |")
           print(f"| wall time | {wall.group(1) if wall else '?'} | 30 min |")
-          print(f"| peak memory | {int(rss.group(1)) / 1048576:.2f} GiB | about 7 GB |" if rss else "| peak memory | ? | about 7 GB |")
+          gib = lambda m: f"{int(m.group(1)) / 1048576:.2f} GiB" if m else "?"
+          print(f"| peak RSS (incl. mapped Mathlib) | {gib(rss)}; baseline import alone {gib(base)} | 6G cgroup (page cache reclaimable) |")
           print(f"| axioms of OMA.solution | {(ax.group(2) or 'none') if ax else 'not reached'} | propext, Classical.choice, Quot.sound |")
           EOF
           cat "$GITHUB_STEP_SUMMARY"
