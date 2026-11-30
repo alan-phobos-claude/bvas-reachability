@@ -244,7 +244,8 @@ private theorem euler46_exhaust (G : ProductionGraph d)
     have hba : b = a := by
       by_contra hne
       have h := hdeg a ha
-      simp only [hzero, if_neg hne, if_pos rfl] at h <;> omega
+      rw [hzero, if_neg hne, if_pos rfl] at h
+      omega
     subst b
     refine ⟨[], k, Walk.nil ha, ?_, ?_, hdry, ?_⟩
     · intro i
