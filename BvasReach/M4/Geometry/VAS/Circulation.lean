@@ -42,6 +42,48 @@ def region (D : ProductionDescription d) : Set (Fin (d + d) → ℚ) :=
   {z | ∃ (u v : Fin d → ℚ) (f : EdgeIndex D.graph → ℚ),
     z = Fin.append u v ∧ FlowWitness D u v f}
 
+private theorem circCounts_weighted {M : Type*} [AddCommMonoid M]
+    {G : ProductionGraph d} {s t : Vertex d} {p : List (Arc d)}
+    (hp : Walk G s p t) (w : Arc d → M) :
+    (∑ e : EdgeIndex G, edgeCount G p e • w e.val) = (p.map w).sum := by
+  classical
+  induction hp with
+  | nil => simp [edgeCount]
+  | @cons a p t ha _ ih =>
+    let j : EdgeIndex G := ⟨a, ha⟩
+    have step (e : EdgeIndex G) :
+        edgeCount G (a :: p) e • w e.val =
+          (if e = j then w a else 0) + edgeCount G p e • w e.val := by
+      by_cases h : e = j
+      · subst e
+        simp [j, edgeCount, add_nsmul, add_comm]
+      · have hval : a ≠ e.val := by
+          intro heq
+          exact h (Subtype.ext heq.symm)
+        simp only [edgeCount, List.count_cons_of_ne hval, if_neg h, zero_add]
+    simp_rw [step]
+    rw [Finset.sum_add_distrib, ih]
+    simp
+
+private theorem circCounts_boundary {G : ProductionGraph d}
+    {s t : Vertex d} {p : List (Arc d)} (hp : Walk G s p t)
+    (mark : Vertex d → ℕ) :
+    (p.map (fun a => mark a.src)).sum + mark t =
+      (p.map (fun a => mark a.dst)).sum + mark s := by
+  induction hp with
+  | nil => simp
+  | cons _ _ ih =>
+    simp only [List.map_cons, List.sum_cons]
+    omega
+
+private theorem circCounts_coord (p : List (Arc d)) (i : Fin d) :
+    (p.map (fun a => (a.act i : ℚ))).sum =
+      (((p.map Arc.act).sum i : ℤ) : ℚ) := by
+  induction p with
+  | nil => simp
+  | cons a p ih =>
+    simp only [List.map_cons, List.sum_cons, Pi.add_apply, Int.cast_add, ih]
+
 /-- Leroux 2012 §5.3, plan §4. Counting a closed walk gives balance and
 recovers the displacement of its word. -/
 theorem cycle_counts (G : ProductionGraph d) {s : Vertex d}
@@ -49,7 +91,176 @@ theorem cycle_counts (G : ProductionGraph d) {s : Vertex d}
     Balanced G (edgeCount G p) ∧
     ∀ i : Fin d, flowEffect G (fun e => (edgeCount G p e : ℚ)) i =
       (((p.map Arc.act).sum i : ℤ) : ℚ) := by
-  sorry
+  classical
+  constructor
+  · intro u _
+    let mark : Vertex d → ℕ := fun x => if x = u then 1 else 0
+    have tally (v : Arc d → Vertex d) :
+        (∑ e : EdgeIndex G, if v e.val = u then edgeCount G p e else 0) =
+          (p.map (fun a => mark (v a))).sum := by
+      rw [← circCounts_weighted hp (fun a => mark (v a))]
+      apply Finset.sum_congr rfl
+      intro e _
+      by_cases h : v e.val = u <;> simp [mark, h, nsmul_eq_mul]
+    have hclosed := Nat.add_right_cancel (circCounts_boundary hp mark)
+    exact (tally Arc.src).trans (hclosed.trans (tally Arc.dst).symm)
+  · intro i
+    have hw := circCounts_weighted hp (fun a => (a.act i : ℚ))
+    simpa only [flowEffect, nsmul_eq_mul] using
+      hw.trans (circCounts_coord p i)
+
+private theorem euler46_restore_sum {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (k l : ι → ℕ) (c : ι)
+    (h : ∀ i, l i + (if i = c then 1 else 0) = k i)
+    (P : ι → Prop) [DecidablePred P] :
+    (∑ i, if P i then l i else 0) + (if P c then 1 else 0) =
+      ∑ i, if P i then k i else 0 := by
+  have hsum :
+      (∑ i, if P i then l i else 0) +
+        (∑ i : ι, if i = c then (if P c then 1 else 0 : ℕ) else 0) =
+      ∑ i, if P i then k i else 0 := by
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    by_cases hi : i = c
+    · subst i
+      by_cases hp : P c
+      · simpa [hp] using h c
+      · simp [hp]
+    · by_cases hp : P i
+      · simpa [hi, hp] using h i
+      · simp [hi, hp]
+  -- CHECK: Finset.sum_ite_eq'
+  simpa only [Finset.sum_ite_eq', Finset.mem_univ, if_true] using hsum
+
+private theorem euler46_walk_append {G : ProductionGraph d}
+    {a b t : Vertex d} {p q : List (Arc d)} (hp : Walk G a p b) :
+    Walk G b q t → Walk G a (p ++ q) t := by
+  induction hp with
+  | nil _ => exact fun hq => hq
+  | cons he _ ih => exact fun hq => Walk.cons he (ih hq)
+
+-- Construct an open walk whose remaining multiplicities are balanced.
+-- Every vertex visited by the walk has exhausted its outgoing multiplicities.
+open Classical in
+private theorem euler46_exhaust (G : ProductionGraph d)
+    (hends : ∀ e ∈ G.edges, e.src ∈ G.vertices ∧ e.dst ∈ G.vertices)
+    (n : ℕ) :
+    ∀ (k : EdgeIndex G → ℕ) (a b : Vertex d),
+      a ∈ G.vertices → (∑ i, k i) ≤ n →
+      (∀ v ∈ G.vertices,
+        (∑ i : EdgeIndex G, if i.val.src = v then k i else 0) +
+            (if b = v then 1 else 0) =
+          (∑ i : EdgeIndex G, if i.val.dst = v then k i else 0) +
+            (if a = v then 1 else 0)) →
+      ∃ (p : List (Arc d)) (r : EdgeIndex G → ℕ),
+        Walk G a p b ∧
+        (∀ i, edgeCount G p i + r i = k i) ∧
+        Balanced G r ∧
+        (∀ i : EdgeIndex G, i.val.src = a → r i = 0) ∧
+        ∀ e ∈ p, ∀ i : EdgeIndex G, i.val.src = e.dst → r i = 0 := by
+  classical
+  induction n using Nat.strongRecOn
+  rename_i n ih
+  intro k a b ha hbound hdeg
+  by_cases hout : ∃ c : EdgeIndex G, c.val.src = a ∧ 0 < k c
+  · obtain ⟨c, hca, hc⟩ := hout
+    subst a
+    let l : EdgeIndex G → ℕ := fun i => if i = c then k i - 1 else k i
+    have hrestore (i : EdgeIndex G) :
+        l i + (if i = c then 1 else 0) = k i := by
+      by_cases hi : i = c
+      · subst i
+        simp [l] <;> omega
+      · simp [l, hi]
+    have hmass : (∑ i, l i) + 1 = ∑ i, k i := by
+      simpa using euler46_restore_sum k l c hrestore (fun _ => True)
+    have hlt : (∑ i, l i) < n := by omega
+
+    -- Removing c moves the required start to its destination.
+    obtain ⟨p, r, hp, hpCount, hrBal, hrStart, hrVisit⟩ :=
+      ih (∑ i, l i) hlt l c.val.dst b (hends c.val c.property).2
+        (le_refl _) (by
+          intro v hv
+          have ho := euler46_restore_sum k l c hrestore
+            (fun i => i.val.src = v)
+          have hi := euler46_restore_sum k l c hrestore
+            (fun i => i.val.dst = v)
+          have h := hdeg v hv
+          rw [← ho, ← hi] at h
+          omega)
+
+    -- The remaining flow may still depart from the original start.
+    -- Exhaust it there with a closed walk, then take c and follow p.
+    have hrBound : (∑ i, r i) ≤ ∑ i, l i := by
+      apply Finset.sum_le_sum
+      intro i _
+      have h := hpCount i
+      omega
+    obtain ⟨q, u, hq, hqCount, huBal, huStart, huVisit⟩ :=
+      ih (∑ i, l i) hlt r c.val.src c.val.src ha hrBound
+        (by
+          intro v hv
+          rw [hrBal v hv])
+    refine ⟨q ++ (c.val :: p), u,
+      euler46_walk_append hq (Walk.cons c.property hp), ?_,
+      huBal, huStart, ?_⟩
+    · intro i
+      have hjoin :
+          edgeCount G (q ++ (c.val :: p)) i =
+            edgeCount G q i +
+              (edgeCount G p i + (if i = c then 1 else 0)) := by
+        by_cases hi : i = c
+        · subst i
+          simp [edgeCount, List.count_append, List.count_cons_self]
+        · have hne : c.val ≠ i.val := fun h => hi (Subtype.ext h.symm)
+          -- CHECK: List.count_cons_of_ne
+          simp [edgeCount, List.count_append, List.count_cons_of_ne hne, hi]
+      have h₁ := hpCount i
+      have h₂ := hqCount i
+      have h₃ := hrestore i
+      rw [hjoin]
+      omega
+    · intro e he i hi
+      rcases List.mem_append.mp he with heq | hecp
+      · exact huVisit e heq i hi
+      · have hz : r i = 0 := by
+          rcases List.mem_cons.mp hecp with hec | hep
+          · subst e
+            exact hrStart i hi
+          · exact hrVisit e hep i hi
+        have h := hqCount i
+        omega
+  · have hdry (i : EdgeIndex G) (hi : i.val.src = a) : k i = 0 := by
+      by_contra hn
+      exact hout ⟨i, hi, by omega⟩
+    have hzero :
+        (∑ i : EdgeIndex G, if i.val.src = a then k i else 0) = 0 := by
+      apply Finset.sum_eq_zero
+      intro i _
+      by_cases hi : i.val.src = a
+      · simp [hi, hdry i hi]
+      · simp [hi]
+    have hba : b = a := by
+      by_contra hne
+      have h := hdeg a ha
+      simp only [hzero, if_neg hne, if_pos rfl] at h <;> omega
+    subst b
+    refine ⟨[], k, Walk.nil ha, ?_, ?_, hdry, ?_⟩
+    · intro i
+      simp [edgeCount]
+    · intro v hv
+      exact Nat.add_right_cancel (hdeg v hv)
+    · intro e he
+      cases he
+
+private theorem euler46_along_walk {G : ProductionGraph d}
+    {P : Vertex d → Prop} (hstep : ∀ e ∈ G.edges, P e.src → P e.dst)
+    {a b : Vertex d} {q : List (Arc d)} (hq : Walk G a q b) :
+    P a → P b := by
+  induction hq with
+  | nil _ => exact fun h => h
+  | cons he _ ih => exact fun h => ih (hstep _ he h)
 
 /-- Leroux 2012 §5.3, plan §4. The directed Euler circuit starts at the
 specified vertex and uses exactly the given multiplicity of each edge. The
@@ -60,7 +271,70 @@ theorem euler_circuit (G : ProductionGraph d) (s : Vertex d)
     (hconn : StronglyConnected G) (k : EdgeIndex G → ℕ)
     (hk : ∀ e, 0 < k e) (hbal : Balanced G k) :
     ∃ p, Walk G s p s ∧ ∀ e, edgeCount G p e = k e := by
-  sorry
+  classical
+  obtain ⟨p, r, hp, hcount, _, hstart, hvisit⟩ :=
+    euler46_exhaust G hends (∑ i, k i) k s s hs (le_refl _)
+      (by
+        intro v hv
+        rw [hbal v hv])
+  let exhausted (v : Vertex d) : Prop :=
+    ∀ i : EdgeIndex G, i.val.src = v → r i = 0
+  have hstep : ∀ e ∈ G.edges, exhausted e.src → exhausted e.dst := by
+    intro e he hsrc
+    let i : EdgeIndex G := ⟨e, he⟩
+    have hz : r i = 0 := hsrc i rfl
+    have htotal := hcount i
+    have hpos := hk i
+    have hused : 0 < edgeCount G p i := by omega
+    -- CHECK: List.count_pos_iff
+    have hmem : i.val ∈ p := List.count_pos_iff.mp (by
+      simpa only [edgeCount] using hused)
+    exact hvisit e hmem
+  refine ⟨p, hp, ?_⟩
+  intro i
+  obtain ⟨q, hq⟩ := hconn s hs i.val.src (hends i.val i.property).1
+  have hdry : exhausted i.val.src :=
+    euler46_along_walk (P := exhausted) hstep hq hstart
+  simpa only [hdry i rfl, Nat.add_zero] using hcount i
+
+private theorem circTotal_append {G : ProductionGraph d}
+    {s t u : Vertex d} {p q : List (Arc d)}
+    (hp : Walk G s p t) (hq : Walk G t q u) :
+    Walk G s (p ++ q) u := by
+  revert hq
+  induction hp with
+  | nil => exact fun h => h
+  | cons he _ ih => exact fun h => Walk.cons he (ih h)
+
+private theorem circTotal_trace_effect (I : Finset (Fin d))
+    {x y : NVec d} {ms : List (Mark d)} (h : Trace A x ms y) :
+    natToInt y =
+      natToInt x + ((projectedArcs I x ms).map Arc.act).sum := by
+  induction h with
+  | nil => simp [projectedArcs]
+  | cons _ hstep _ ih =>
+    simpa only [projectedArcs, List.map_cons, List.sum_cons, ← add_assoc,
+      ← hstep] using ih
+
+private theorem circTotal_run_effect (g : ProductionTriple A)
+    (r : Run A) (n : ℕ)
+    (hs : r.src = g.capacity + n • g.input)
+    (ht : r.dst = g.capacity + n • g.output) :
+    ((projectedArcs g.bounded r.src r.marks).map Arc.act).sum =
+      n • (natToInt g.output - natToInt g.input) := by
+  have hsrc : natToInt r.src =
+      natToInt g.capacity + n • natToInt g.input := by
+    rw [hs, natToInt_add, map_nsmul]
+  have hdst : natToInt r.dst =
+      natToInt g.capacity + n • natToInt g.output := by
+    rw [ht, natToInt_add, map_nsmul]
+  have he := circTotal_trace_effect g.bounded r.valid
+  rw [hsrc, hdst, add_assoc] at he
+  have hc : n • natToInt g.output = n • natToInt g.input +
+      ((projectedArcs g.bounded r.src r.marks).map Arc.act).sum :=
+    add_left_cancel he
+  rw [smul_sub, eq_sub_iff_add_eq]
+  exact (add_comm _ _).trans hc.symm
 
 /-- Leroux 2012 Lemma 5.14, plan §4. Include the scale-one witness along
 with one witness per edge, ensuring a positive divisor with an empty edge set. -/
@@ -69,14 +343,92 @@ theorem total_cycle_at_scale (g : ProductionTriple A) :
       Walk g.graph g.special p g.special ∧
       (∀ e : EdgeIndex g.graph, 0 < edgeCount g.graph p e) ∧
       (p.map Arc.act).sum = n • (natToInt g.output - natToInt g.input) := by
-  sorry
+  classical
+  have cover (S : Finset (EdgeIndex g.graph)) :
+      ∃ (n : ℕ) (p : List (Arc d)), 0 < n ∧
+        Walk g.graph g.special p g.special ∧
+        (∀ e ∈ S, e.val ∈ p) ∧
+        (p.map Arc.act).sum = n • (natToInt g.output - natToInt g.input) := by
+    induction S using Finset.induction_on with
+    | empty =>
+      obtain ⟨w, hw⟩ := (canReach_iff_executes _ _).mp g.reachable
+      obtain ⟨ms, _, htrace⟩ := hw
+      let r : Run A := ⟨g.capacity + g.input, g.capacity + g.output, ms, htrace⟩
+      have hs : r.src = g.capacity + (1 : ℕ) • g.input := by simp [r]
+      have ht : r.dst = g.capacity + (1 : ℕ) • g.output := by simp [r]
+      have hr : r ∈ g.runs := ⟨1, hs, ht⟩
+      exact ⟨1, projectedArcs g.bounded r.src r.marks, by decide,
+        g.run_cycle hr, by simp, circTotal_run_effect g r 1 hs ht⟩
+    | @insert e S _ ih =>
+      obtain ⟨n, p, hn, hp, hcover, hsum⟩ := ih
+      have he : e.val ∈ g.transitions :=
+        (g.graph_finite.2.mem_toFinset).mp e.property
+      obtain ⟨r, hr, hhit⟩ := he
+      let q := projectedArcs g.bounded r.src r.marks
+      have hq : Walk g.graph g.special q g.special := g.run_cycle hr
+      obtain ⟨k, hs, ht⟩ := hr
+      have hsumq : (q.map Arc.act).sum =
+          k • (natToInt g.output - natToInt g.input) :=
+        circTotal_run_effect g r k hs ht
+      refine ⟨n + k, p ++ q, by omega, circTotal_append hp hq, ?_, ?_⟩
+      · intro j hj
+        rcases Finset.mem_insert.mp hj with hje | hj
+        · subst j
+          exact List.mem_append.mpr (Or.inr hhit)
+        · exact List.mem_append.mpr (Or.inl (hcover j hj))
+      · simp only [List.map_append, List.sum_append, hsum, hsumq, add_nsmul]
+  obtain ⟨n, p, hn, hp, hcover, hsum⟩ := cover Finset.univ
+  refine ⟨n, p, hn, hp, ?_, hsum⟩
+  intro e
+  simpa only [edgeCount, List.count_pos_iff] using hcover e (Finset.mem_univ e)
 
 /-- Leroux 2012 Lemma 5.14, plan §4. Divide total-cycle counts by their
 positive scale to certify the triple itself. -/
 theorem triple_mem_region (g : ProductionTriple A) :
     Fin.append (fun i => (g.input i : ℚ)) (fun i => (g.output i : ℚ)) ∈
       region (productionDescription g) := by
-  sorry
+  classical
+  obtain ⟨n, p, hn, hp, hpos, hdisp⟩ := total_cycle_at_scale g
+  obtain ⟨hbal, heffect⟩ := cycle_counts g.graph hp
+  have hnq : 0 < (n : ℚ) := by exact_mod_cast hn
+  let f : EdgeIndex g.graph → ℚ :=
+    fun e => (n : ℚ)⁻¹ * (edgeCount g.graph p e : ℚ)
+  refine ⟨(fun i => (g.input i : ℚ)), (fun i => (g.output i : ℚ)),
+    f, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · intro i
+    exact ⟨Nat.cast_nonneg _, by simp [productionDescription]⟩
+  · intro i
+    exact ⟨Nat.cast_nonneg _, by simp [productionDescription]⟩
+  · intro e
+    exact mul_pos (inv_pos.mpr hnq) (by exact_mod_cast hpos e)
+  · intro s hs
+    have factorSum (v : Arc d → Vertex d) :
+        (∑ e : EdgeIndex g.graph, if v e.val = s then f e else 0) =
+          (n : ℚ)⁻¹ *
+            ((∑ e : EdgeIndex g.graph,
+              if v e.val = s then edgeCount g.graph p e else 0 : ℕ) : ℚ) := by
+      -- CHECK: Nat.cast_sum
+      rw [Nat.cast_sum, Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro e _
+      by_cases h : v e.val = s <;> simp [h, f]
+    exact (factorSum Arc.src).trans
+      ((congrArg (fun k : ℕ => (n : ℚ)⁻¹ * (k : ℚ)) (hbal s hs)).trans
+        (factorSum Arc.dst).symm)
+  · intro i
+    have hscaled : (((p.map Arc.act).sum i : ℤ) : ℚ) =
+        (n : ℚ) * ((g.output i : ℚ) - (g.input i : ℚ)) := by
+      rw [hdisp]
+      simp only [Pi.smul_apply, Pi.sub_apply, natToInt_apply]
+      simp only [nsmul_eq_mul, Int.cast_mul, Int.cast_sub, Int.cast_natCast]
+    symm
+    calc
+      flowEffect g.graph f i =
+          (n : ℚ)⁻¹ * flowEffect g.graph
+            (fun e => (edgeCount g.graph p e : ℚ)) i := by
+              simp only [flowEffect, f, Finset.mul_sum, mul_assoc]
+      _ = (g.output i : ℚ) - (g.input i : ℚ) := by
+        rw [heffect i, hscaled, ← mul_assoc, inv_mul_cancel₀ (ne_of_gt hnq), one_mul]
 
 /-- Both access legs are based cycles after projection and executable words
 before projection. Their counts will be charged to the circulation. -/
