@@ -327,7 +327,57 @@ theorem cut_at_most_one {S : Finset (IRun b)} (hS : IsRunBasis S)
     (ih : ∀ i : Slot α, (child α i).tgt ∉ basisTargets S →
       HasRepresentative S (child α i)) :
     HasRepresentative S α := by
-  sorry
+  classical
+  have seed (h : α.tgt ∈ Initial (extendByReachable b (basisTargets S))) :
+      HasRepresentative S α := by
+    refine ⟨⟨⟨α.tgt, .leaf α.tgt⟩, ?_⟩, rfl, ?_⟩
+    · exact (leavesIn_singleton _ α.tgt).2 h
+    · exact Finset.card_pos.mpr (support_nonempty hS α)
+  have keep (i : Slot α) (hout : (child α i).tgt ∉ basisTargets S)
+      (a : ZVec d) (ha : a ∈ (extendByReachable b (basisTargets S)).unaryRules)
+      (hbal : toZ α.tgt = toZ (child α i).tgt + a) :
+      HasRepresentative S α := by
+    obtain ⟨η, ht, hd⟩ := ih i hout
+    have hbal' : toZ α.tgt = toZ η.tgt + a := by
+      rw [ht]
+      exact hbal
+    have hsub := support_subset_of_subrun S (α := child α i) (β := α)
+      (child_subrun_size α i).1
+    refine ⟨⟨⟨α.tgt, .unary a ha η.val.2 hbal'⟩, η.property⟩, rfl, ?_⟩
+    change η.branchDepth < (support S α).card
+    exact lt_of_lt_of_le hd (Finset.card_le_card hsub)
+  rcases α with ⟨⟨w, p⟩, hinit⟩
+  cases p with
+  | leaf c =>
+      apply seed
+      exact (initial_extend_iff (b := b) (basisTargets S) c).2
+        (Or.inl ((leavesIn_singleton (Initial b) c).1 hinit))
+  | @unary v w r hr p hw =>
+      by_cases hv : v ∈ basisTargets S
+      · apply seed
+        exact (initial_extend_iff (b := b) (basisTargets S) w).2
+          (Or.inr (Or.inl ⟨r, hr, v, hv, hw⟩))
+      · exact keep ⟨0, by change 0 < 1; decide⟩ hv r
+          ((unary_extend_iff (b := b) (basisTargets S) r).2 (Or.inl hr)) hw
+  | @binary x y w r hr p q hw =>
+      by_cases hx : x ∈ basisTargets S
+      · by_cases hy : y ∈ basisTargets S
+        · apply seed
+          exact (initial_extend_iff (b := b) (basisTargets S) w).2
+            (Or.inr (Or.inr ⟨r, hr, x, hx, y, hy, hw⟩))
+        · refine keep ⟨1, by change 1 < 2; decide⟩ hy (r + toZ x) ?_ ?_
+          · exact (unary_extend_iff (b := b) (basisTargets S) _).2
+              (Or.inr ⟨r, hr, x, hx, rfl⟩)
+          · change toZ w = toZ y + (r + toZ x)
+            exact hw.trans (by ac_rfl)
+      · by_cases hy : y ∈ basisTargets S
+        · refine keep ⟨0, by change 0 < 2; decide⟩ hx (r + toZ y) ?_ ?_
+          · exact (unary_extend_iff (b := b) (basisTargets S) _).2
+              (Or.inr ⟨r, hr, y, hy, rfl⟩)
+          · change toZ w = toZ x + (r + toZ y)
+            exact hw.trans (by ac_rfl)
+        · simp [outsideCount, children, childrenOf, List.filter_cons,
+            IRun.tgt, Run.tgt, hx, hy] at hcount <;> omega
 
 /-- arXiv:2609.15869, Lemma 4.1, Claim 3, second case, plan §2.
 Strict support decrease at both children pays for the binary root. -/
@@ -336,20 +386,83 @@ theorem keep_two {S : Finset (IRun b)} (α : IRun b)
     (hstrict : ∀ i : Slot α, support S (child α i) ⊂ support S α)
     (ih : ∀ i : Slot α, HasRepresentative S (child α i)) :
     HasRepresentative S α := by
-  sorry
+  classical
+  have hlen : 2 ≤ (children α).length := by
+    refine le_trans htwo ?_
+    unfold outsideCount
+    exact List.length_filter_le _ _
+  have join (i j : Slot α) (r : ZVec d) (hr : r ∈ b.binaryRules)
+      (hbal : toZ α.tgt = toZ (child α i).tgt + toZ (child α j).tgt + r) :
+      HasRepresentative S α := by
+    obtain ⟨η₁, ht₁, hd₁⟩ := ih i
+    obtain ⟨η₂, ht₂, hd₂⟩ := ih j
+    have hbal' : toZ α.tgt = toZ η₁.tgt + toZ η₂.tgt + r := by
+      rw [ht₁, ht₂]
+      exact hbal
+    have hr' : r ∈ (extendByReachable b (basisTargets S)).binaryRules := hr
+    have hinit :=
+      (leavesIn_append (Initial (extendByReachable b (basisTargets S)))
+        η₁.val.2.src η₂.val.2.src).2 ⟨η₁.property, η₂.property⟩
+    refine ⟨⟨⟨α.tgt, .binary r hr' η₁.val.2 η₂.val.2 hbal'⟩, hinit⟩,
+      rfl, ?_⟩
+    change (max η₁.branchDepth η₂.branchDepth).succ < (support S α).card
+    rcases le_total η₁.branchDepth η₂.branchDepth with h | h
+    · rw [max_eq_right h]
+      exact lt_of_le_of_lt (Nat.succ_le_of_lt hd₂)
+        (Finset.card_lt_card (hstrict j))
+    · rw [max_eq_left h]
+      exact lt_of_le_of_lt (Nat.succ_le_of_lt hd₁)
+        (Finset.card_lt_card (hstrict i))
+  rcases α with ⟨⟨w, p⟩, hinit⟩
+  cases p with
+  | leaf c =>
+      change 2 ≤ 0 at hlen
+      omega
+  | unary r hr p hw =>
+      change 2 ≤ 1 at hlen
+      omega
+  | binary r hr p q hw =>
+      exact join ⟨0, by change 0 < 2; decide⟩ ⟨1, by change 1 < 2; decide⟩
+        r hr hw
 
 /-- arXiv:2609.15869, Lemma 4.1, Claim 3, plan §2. Strong induction
 on size after choosing the minimizing representative at the current size. -/
 theorem representative_lt_support {S : Finset (IRun b)} (hS : IsRunBasis S)
     (α : IRun b) : HasRepresentative S α := by
-  sorry
+  have bySize (n : ℕ) :
+      ∀ γ : IRun b, γ.size = n → HasRepresentative S γ := by
+    induction n using Nat.strongRecOn with
+    | ind n ih =>
+      intro γ hγ
+      obtain ⟨β, heq, hmin⟩ := exists_minimal_outside (basisTargets S) γ
+      have hβsize : β.size = n := heq.2.symm.trans hγ
+      have hchildren (i : Slot β) : HasRepresentative S (child β i) := by
+        have hlt : (child β i).size < n := calc
+          (child β i).size < β.size := (child_subrun_size β i).2
+          _ = n := hβsize
+        exact ih (child β i).size hlt (child β i) rfl
+      have hβ : HasRepresentative S β := by
+        by_cases hone : outsideCount (basisTargets S) β ≤ 1
+        · exact cut_at_most_one hS β hone (fun i _ => hchildren i)
+        · have htwo : 2 ≤ outsideCount (basisTargets S) β := by omega
+          exact keep_two β htwo (child_support_strict hS β hmin htwo) hchildren
+      obtain ⟨η, ht, hd⟩ := hβ
+      refine ⟨η, ht.trans heq.1.symm, ?_⟩
+      rw [support_congr S heq]
+      exact hd
+  exact bySize α.size α rfl
 
 /-- arXiv:2609.15869, Lemma 4.1, plan §2. The cardinal bound is local
 to the basis argument. If the basis is empty, `IsRunBasis` excludes `α`. -/
 theorem basis_depth_bound {S : Finset (IRun b)} (hS : IsRunBasis S)
     (α : IRun b) :
     α.tgt ∈ DepthReach (extendByReachable b (basisTargets S)) (S.card - 1) := by
-  sorry
+  classical
+  obtain ⟨η, ht, hd⟩ := representative_lt_support hS α
+  have hcard : (support S α).card ≤ S.card := by
+    unfold support
+    exact Finset.card_filter_le S _
+  exact ⟨η, ht, by omega⟩
 
 end DepthReduction
 
@@ -359,6 +472,15 @@ theorem exists_bounded_depth_extension (b : Bvas d) :
     ∃ F : Finset (NVec d), ∃ k : ℕ,
       (↑F : Set (NVec d)) ⊆ ReachSet b ∧
       ReachSet b = DepthReach (extendByReachable b F) k := by
-  sorry
+  obtain ⟨S, hS⟩ := exists_run_basis b
+  have hF := basisTargets_reachable S
+  refine ⟨basisTargets S, S.card - 1, hF, ?_⟩
+  apply Set.Subset.antisymm
+  · intro x hx
+    obtain ⟨α, rfl⟩ := mem_reachSet_iff_irun.mp hx
+    exact DepthReduction.basis_depth_bound hS α
+  · intro x hx
+    rw [← reach_extend_eq hF]
+    exact depthReach_subset_reachSet (extendByReachable b (basisTargets S)) (S.card - 1) hx
 
 end BvasReach.M4
