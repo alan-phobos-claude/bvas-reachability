@@ -36,3 +36,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-29 | high | M4.6 VAS-half skeleton (`m46-skel-vas`: `Geometry/VAS/*.lean`, assembly of `vas_reach_inter_almostSemilinear`, Leroux 2012 §§4–6). Done 22:24; integrated 2026-11-30: 5 files, 793 lines, 57 sorries, `vas_reach_inter_almostSemilinear` assembled. 2 errors (`add_mem'` implicit lambdas), then 1 (`noncomputable`), then 0 (46325886947) | ~97,722 |
 | 2026-11-29 | high | M4.6 Depth proofs, batches d1 and d2 (`m46-sec-d1/d2`, 7 proofs, +200 lines): 2 errors, then 0 | ~106,868 |
 | 2026-11-30 | high | M4.6 VAS-half proofs, 20 batches queued 00:30 (`m46-vas-r1..r4` Runs, `p1..p5` Production, `c1..c5` Circulation, `t1..t3` TransformerCone, `m1..m3` Masked; batch plan in docs/M4.6-vas-skeleton.md) | queued |
+| 2026-11-30 | high | M4.6 Depth proofs, batches d3 and d4 (`m46-sec-d3/d4`, 5 proofs, +122 lines; Depth.lean now sorry-free): 2 errors, then 0 | ~107,254 |
