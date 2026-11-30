@@ -348,10 +348,10 @@ theorem cut_at_most_one {S : Finset (IRun b)} (hS : IsRunBasis S)
     exact lt_of_lt_of_le hd (Finset.card_le_card hsub)
   rcases α with ⟨⟨w, p⟩, hinit⟩
   cases p with
-  | leaf c =>
+  | leaf _ =>
       apply seed
-      exact (initial_extend_iff (b := b) (basisTargets S) c).2
-        (Or.inl ((leavesIn_singleton (Initial b) c).1 hinit))
+      exact (initial_extend_iff (b := b) (basisTargets S) _).2
+        (Or.inl ((leavesIn_singleton (Initial b) _).1 hinit))
   | @unary v w r hr p hw =>
       by_cases hv : v ∈ basisTargets S
       · apply seed
