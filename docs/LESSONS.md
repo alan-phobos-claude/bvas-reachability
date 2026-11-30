@@ -38,6 +38,8 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 
 ## Lean 4 v4.33.1 / Mathlib `0df444a` gotchas
 
+- An `AddSubmonoid` field `add_mem' := (h).2` fails when `h.2 : ∀ ⦃p q⦄, …`: Lean's implicit lambda introduces `a b` first. Write `add_mem' := fun ha hb => h.2 ha hb`. Give new skeleton files `noncomputable section` up front: a `def` that uses a `noncomputable def` (e.g. a `Finset.filter` built with `classical`) otherwise fails to compile.
+
 | Symptom | Fix |
 |---|---|
 | `omega` fails on `huv j` where `huv : u ≤ v` for Pi types | Ascribe it: `have hj : u j ≤ v j := huv j`. The Pi-`≤` instance path is opaque to `omega`. |
