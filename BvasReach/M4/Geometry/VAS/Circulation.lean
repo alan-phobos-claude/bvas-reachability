@@ -585,6 +585,62 @@ theorem scale_above {ι : Type*} [Fintype ι] (q : ι → ℚ) (cost : ι → �
   exact ⟨N, fun i => Classical.choose (hlocal i), Nat.pos_of_ne_zero hN,
     fun i => Classical.choose_spec (hlocal i)⟩
 
+private theorem residualCounts_zeroCost (x : NVec d) (u : Fin d → ℚ)
+    (hs : ∀ i, 0 < u i ↔ 0 < x i) (m : ℕ) (i : Fin d)
+    (hz : u i = 0) : (m • x) i = 0 := by
+  have hx : x i = 0 := by
+    by_contra hn
+    exact (ne_of_gt ((hs i).2 (Nat.pos_of_ne_zero hn))) hz
+  simp [Pi.smul_apply, hx]
+
+private theorem residualCounts_balance (G : ProductionGraph d)
+    (M : ℚ) (f : EdgeIndex G → ℚ) (r t k : EdgeIndex G → ℕ)
+    (hf : Balanced G f) (hr : Balanced G r) (ht : Balanced G t)
+    (hsplit : ∀ e, M * f e = ((r e + t e + k e : ℕ) : ℚ)) :
+    Balanced G k := by
+  classical
+  intro s hs
+  have hside (side : EdgeIndex G → Vertex d) :
+      M * (∑ e, if side e = s then f e else 0) =
+        ((∑ e, if side e = s then r e else 0 : ℕ) : ℚ) +
+        ((∑ e, if side e = s then t e else 0 : ℕ) : ℚ) +
+        ((∑ e, if side e = s then k e else 0 : ℕ) : ℚ) := by
+    simp only [Finset.mul_sum, Nat.cast_sum, ← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro e _
+    by_cases he : side e = s
+    · simpa only [if_pos he, Nat.cast_add] using hsplit e
+    · simp [he]
+  have hsrc := hside (fun e => e.val.src)
+  have hdst := hside (fun e => e.val.dst)
+  rw [hf s hs, hr s hs, ht s hs, hdst] at hsrc
+  exact (Nat.cast_inj (R := ℚ)).mp (add_left_cancel hsrc.symm)
+
+private theorem residualCounts_effectSplit (G : ProductionGraph d)
+    (M : ℚ) (f : EdgeIndex G → ℚ) (r t k : EdgeIndex G → ℕ)
+    (hsplit : ∀ e, M * f e = ((r e + t e + k e : ℕ) : ℚ)) (i : Fin d) :
+    M * flowEffect G f i =
+      flowEffect G (fun e => (r e : ℚ)) i +
+      flowEffect G (fun e => (t e : ℚ)) i +
+      flowEffect G (fun e => (k e : ℚ)) i := by
+  classical
+  simp only [flowEffect, Finset.mul_sum, ← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro e _
+  rw [← mul_assoc, hsplit e]
+  simp only [Nat.cast_add, add_mul]
+
+private theorem residualCounts_execEffect (c x y : NVec d) (w : Word d)
+    (hw : Executes A (c + x) w (c + y)) (i : Fin d) :
+    ((w.sum i : ℤ) : ℚ) = (y i : ℚ) - (x i : ℚ) := by
+  have he := congrFun
+    (((executes_iff_prefixes (A := A) (c + x) (c + y) w).mp hw).2.1) i
+  change ((c i + y i : ℕ) : ℤ) =
+    ((c i + x i : ℕ) : ℤ) + w.sum i at he
+  simp only [Nat.cast_add] at he
+  have hz : w.sum i = (y i : ℤ) - (x i : ℤ) := by omega
+  simpa using congrArg (fun z : ℤ => (z : ℚ)) hz
+
 /-- Leroux 2012 Lemma 5.15, plan §4. Clear endpoints and flow together.
 After paying for both access legs, the residual integral circulation is
 strictly positive on every edge. -/
@@ -598,7 +654,98 @@ theorem residual_counts (g : ProductionTriple A) (R : Reserve g)
         ((edgeCount g.graph R.entry e + edgeCount g.graph R.exitPath e + k e : ℕ) : ℚ)) ∧
       (∀ e, 0 < k e) ∧ Balanced g.graph k ∧
       (∀ i, flowEffect g.graph (fun e => (k e : ℚ)) i = (b i : ℚ) - (a i : ℚ)) := by
-  sorry
+  classical
+  rcases hf with ⟨hu, hv, hpos, hbal, hflow⟩
+  change Balanced g.graph f at hbal
+  change ∀ i, v i - u i = flowEffect g.graph f i at hflow
+  let r : EdgeIndex g.graph → ℕ := edgeCount g.graph R.entry
+  let t : EdgeIndex g.graph → ℕ := edgeCount g.graph R.exitPath
+  let q : (Fin d ⊕ (Fin d ⊕ EdgeIndex g.graph)) → ℚ :=
+    Sum.elim u (Sum.elim v f)
+  let cost : (Fin d ⊕ (Fin d ⊕ EdgeIndex g.graph)) → ℕ :=
+    Sum.elim (R.scale • g.input)
+      (Sum.elim (R.scale • g.output) (fun e => r e + t e + 1))
+  have hn : ∀ j, 0 ≤ q j := by
+    intro j
+    rcases j with i | j
+    · exact (hu i).1
+    · rcases j with i | e
+      · exact (hv i).1
+      · exact (hpos e).le
+  have hz : ∀ j, q j = 0 → cost j = 0 := by
+    intro j
+    rcases j with i | j
+    · exact residualCounts_zeroCost g.input u
+        (fun j => by simpa [productionDescription] using (hu j).2) R.scale i
+    · rcases j with i | e
+      · exact residualCounts_zeroCost g.output v
+          (fun j => by simpa [productionDescription] using (hv j).2) R.scale i
+      · intro he
+        exact ((ne_of_gt (hpos e)) he).elim
+  obtain ⟨N, w, hN, hw⟩ := scale_above q cost hn hz
+  let a : NVec d := fun i => w (.inl i) - (R.scale • g.input) i
+  let b : NVec d := fun i => w (.inr (.inl i)) - (R.scale • g.output) i
+  let k : EdgeIndex g.graph → ℕ := fun e => w (.inr (.inr e)) - (r e + t e)
+  have splitCast (x z : ℕ) (hle : x ≤ z) :
+      (z : ℚ) = ((x + (z - x) : ℕ) : ℚ) :=
+    congrArg (fun n : ℕ => (n : ℚ)) (show z = x + (z - x) by omega)
+  have hend (i : Fin d) :
+      (N : ℚ) * u i = ((R.scale • g.input + a) i : ℚ) ∧
+      (N : ℚ) * v i = ((R.scale • g.output + b) i : ℚ) := by
+    constructor
+    · exact (hw (.inl i)).1.trans
+        (splitCast ((R.scale • g.input) i) (w (.inl i)) (hw (.inl i)).2)
+    · exact (hw (.inr (.inl i))).1.trans
+        (splitCast ((R.scale • g.output) i) (w (.inr (.inl i))) (hw (.inr (.inl i))).2)
+  have hfloor (e : EdgeIndex g.graph) :
+      r e + t e + 1 ≤ w (.inr (.inr e)) := (hw (.inr (.inr e))).2
+  have hedge (e : EdgeIndex g.graph) :
+      (N : ℚ) * f e = ((r e + t e + k e : ℕ) : ℚ) := by
+    have h := hfloor e
+    exact (hw (.inr (.inr e))).1.trans
+      (splitCast (r e + t e) (w (.inr (.inr e))) (by omega))
+  have hk (e : EdgeIndex g.graph) : 0 < k e := by
+    have h := hfloor e
+    dsimp only [k]
+    omega
+  obtain ⟨hr, her⟩ := cycle_counts g.graph R.entryWalk
+  obtain ⟨ht, het⟩ := cycle_counts g.graph R.exitWalk
+  refine ⟨N, a, b, k, hN, hend, hedge, hk, ?_, ?_⟩
+  · exact residualCounts_balance g.graph (N : ℚ) f r t k hbal hr ht hedge
+  · intro i
+    have hentry : flowEffect g.graph (fun e => (r e : ℚ)) i =
+        (R.stock i : ℚ) - ((R.scale • g.input) i : ℚ) :=
+      (her i).trans (residualCounts_execEffect g.capacity (R.scale • g.input)
+        R.stock (R.entry.map Arc.act) R.enter i)
+    have hexit : flowEffect g.graph (fun e => (t e : ℚ)) i =
+        ((R.scale • g.output) i : ℚ) - (R.stock i : ℚ) :=
+      (het i).trans (residualCounts_execEffect g.capacity R.stock
+        (R.scale • g.output) (R.exitPath.map Arc.act) R.leave i)
+    have he := residualCounts_effectSplit g.graph (N : ℚ) f r t k hedge i
+    rw [← hflow i, mul_sub, (hend i).2, (hend i).1, hentry, hexit] at he
+    simp only [Pi.add_apply, Nat.cast_add] at he
+    linarith only [he]
+
+private theorem circR_takeWalk (g : ProductionTriple A)
+    {s t : Vertex d} {q : List (Arc d)} (hq : Walk g.graph s q t) (j : ℕ) :
+    ∃ u, Walk g.graph s (q.take j) u := by
+  induction hq generalizing j with
+  | @nil s hs =>
+      exact ⟨s, by simpa using (Walk.nil (G := g.graph) hs)⟩
+  | @cons e q t he hq ih =>
+      cases j with
+      | zero =>
+          refine ⟨e.src, ?_⟩
+          simpa only [List.take_zero] using
+            (Walk.nil (G := g.graph) (g.graph_incidence.2 e he).1)
+      | succ j =>
+          obtain ⟨u, hu⟩ := ih j
+          exact ⟨u, by simpa only [List.take_succ_cons] using (Walk.cons he hu)⟩
+
+private theorem circR_smul_at (n : ℕ) (x : NVec d) (i : Fin d) :
+    (n • x) i = n * x i := by
+  change n • (x i) = n * x i
+  exact nsmul_eq_mul n (x i)
 
 /-- Leroux 2012 Lemma 5.15, plan §4. A single stock multiplier covers every
 prefix of the chosen circuit. The bounded coordinates follow the walk states. -/
@@ -607,7 +754,47 @@ theorem circuit_prefix_reserve (g : ProductionTriple A) (R : Reserve g)
     ∃ m : ℕ, 0 < m ∧ ∀ j ≤ p.length, ∀ i : Fin d,
       0 ≤ natToInt (g.capacity + m • R.stock) i +
         ((p.map Arc.act).take j).sum i := by
-  sorry
+  classical
+  let cost : Fin (p.length + 1) × Fin d → ℕ :=
+    fun t => (-(((p.map Arc.act).take t.1.val).sum t.2)).toNat
+  let m : ℕ := (Finset.univ.sup cost).succ
+  refine ⟨m, Nat.zero_lt_succ _, ?_⟩
+  intro j hj i
+  by_cases hi : i ∈ g.bounded
+  · obtain ⟨u, hu⟩ := circR_takeWalk g hp j
+    obtain ⟨n, _, hn⟩ := g.walk_coordinates hu i hi
+    simp only [List.map_take, natToInt_apply] at hn
+    simp only [natToInt_apply, Pi.add_apply, circR_smul_at, (R.exactZeros i).2 hi,
+      mul_zero, add_zero]
+    omega
+  · let t : Fin (p.length + 1) × Fin d := (⟨j, Nat.lt_succ_of_le hj⟩, i)
+    let delta : ℤ := ((p.map Arc.act).take j).sum i
+    have ht : cost t ≤ Finset.univ.sup cost :=
+      Finset.le_sup (f := cost) (Finset.mem_univ t)
+    have hc : (-delta).toNat ≤ m := ht.trans (Nat.le_succ _)
+    have hpos : 0 < R.stock i :=
+      Nat.pos_of_ne_zero (fun h => hi ((R.exactZeros i).1 h))
+    have hs : (-delta).toNat ≤ (m • R.stock) i := by
+      rw [circR_smul_at]
+      exact hc.trans (Nat.le_mul_of_pos_right m hpos)
+    -- CHECK: Int.self_le_toNat, Int.ofNat_le
+    have hz : -delta ≤ ((m • R.stock) i : ℤ) :=
+      (Int.self_le_toNat (-delta)).trans (Int.ofNat_le.mpr hs)
+    change 0 ≤ ((g.capacity i + (m • R.stock) i : ℕ) : ℤ) + delta
+    rw [Nat.cast_add]
+    omega
+
+private theorem circR_walk_labels (g : ProductionTriple A)
+    {s t : Vertex d} {q : List (Arc d)} (hq : Walk g.graph s q t) :
+    ∀ a ∈ q.map Arc.act, a ∈ A := by
+  induction hq with
+  | nil hs => simp
+  | @cons e q t he hq ih =>
+      intro a ha
+      simp only [List.map_cons, List.mem_cons] at ha
+      rcases ha with rfl | ha
+      · exact (g.graph_incidence.2 e he).2.1
+      · exact ih a ha
 
 /-- Leroux 2012 Lemma 5.15, plan §4. Translate the executable middle word
 by the remaining inputs and accumulated outputs on each of its `m` copies. -/
@@ -618,7 +805,31 @@ theorem pump_residual_circuit (g : ProductionTriple A) (R : Reserve g)
       Executes A (g.capacity + m • (R.stock + a))
         (List.replicate m (p.map Arc.act)).flatten
         (g.capacity + m • (R.stock + b)) := by
-  sorry
+  obtain ⟨m, hm, hbuf⟩ := circuit_prefix_reserve g R hp
+  let c : NVec d := g.capacity + m • R.stock
+  have hone : Executes A (c + a) (p.map Arc.act) (c + b) := by
+    apply (executes_iff_prefixes (c + a) (c + b) (p.map Arc.act)).2
+    refine ⟨circR_walk_labels g hp, ?_, ?_⟩
+    · rw [he, natToInt_add c b, natToInt_add c a]
+      funext i
+      change natToInt c i + natToInt b i =
+        (natToInt c i + natToInt a i) + (natToInt b i - natToInt a i)
+      omega
+    · intro j hj i
+      have hstay : 0 ≤ natToInt c i + ((p.map Arc.act).take j).sum i :=
+        hbuf j (by simpa only [List.length_map] using hj) i
+      have ha : 0 ≤ natToInt a i := by
+        change (0 : ℤ) ≤ (a i : ℤ)
+        exact Nat.cast_nonneg _
+      simp only [natToInt_add c a, Pi.add_apply]
+      omega
+  refine ⟨m, hm, ?_⟩
+  simpa only [c, smul_add, add_assoc] using
+    (executes_repeat (c := c) (x := a) (y := b) hone m)
+
+private theorem circR_reach_of_word {x y : NVec d} {w : Word d}
+    (hw : Executes A x w y) : CanReach A x y :=
+  (canReach_iff_executes x y).2 ⟨w, hw⟩
 
 /-- Leroux 2012 Lemma 5.15, plan §4. Concatenate the repeated access,
 residual, and exit words. Return one positive common scale for both endpoints. -/
@@ -627,6 +838,47 @@ theorem region_realized (g : ProductionTriple A) {z : Fin (d + d) → ℚ}
     ∃ (N : ℕ) (x y : NVec d), 0 < N ∧
       (∀ i, (N : ℚ) * z i = ((Fin.append x y i : ℕ) : ℚ)) ∧
       CanReach A (g.capacity + x) (g.capacity + y) := by
-  sorry
+  classical
+  rcases hz with ⟨u, v, f, rfl, hf⟩
+  obtain ⟨R⟩ := reserve_exists g
+  obtain ⟨N, a, b, k, hN, huv, _, hk, hbal, heffect⟩ :=
+    residual_counts g R u v f hf
+  obtain ⟨p, hp, hcnt⟩ := euler_circuit g.graph g.special g.graph_incidence.1
+    (fun e he => ⟨(g.graph_incidence.2 e he).1, (g.graph_incidence.2 e he).2.2⟩)
+    g.graph_connected k hk hbal
+  have he : (p.map Arc.act).sum = natToInt b - natToInt a := by
+    funext i
+    have hc := (cycle_counts g.graph hp).2 i
+    simp only [hcnt] at hc
+    change (p.map Arc.act).sum i = (b i : ℤ) - (a i : ℤ)
+    apply Int.cast_injective (α := ℚ)
+    simpa only [Int.cast_sub, Int.cast_natCast] using (hc.symm.trans (heffect i))
+  obtain ⟨m, hm, hmid⟩ := pump_residual_circuit g R hp a b he
+  refine ⟨m * N, m • (R.scale • g.input + a), m • (R.scale • g.output + b),
+    Nat.mul_pos hm hN, ?_, ?_⟩
+  · have scale_coord (q : ℚ) (t : NVec d) (i : Fin d)
+        (h : (N : ℚ) * q = (t i : ℚ)) :
+        ((m * N : ℕ) : ℚ) * q = ((m • t) i : ℚ) := by
+      calc
+        ((m * N : ℕ) : ℚ) * q = (m : ℚ) * ((N : ℚ) * q) := by
+          rw [Nat.cast_mul, mul_assoc]
+        _ = (m : ℚ) * (t i : ℚ) := congrArg (fun r : ℚ => (m : ℚ) * r) h
+        _ = ((m • t) i : ℚ) := by rw [circR_smul_at m t i, Nat.cast_mul]
+    refine Fin.addCases (m := d) (n := d) ?_ ?_
+    · intro i
+      simpa only [Fin.append_left] using
+        (scale_coord (u i) (R.scale • g.input + a) i (huv i).1)
+    · intro i
+      simpa only [Fin.append_right] using
+        (scale_coord (v i) (R.scale • g.output + b) i (huv i).2)
+  · have hentry : Executes A (g.capacity + (R.scale • g.input + a))
+        (R.entry.map Arc.act) (g.capacity + (R.stock + a)) := by
+      simpa only [add_assoc] using (executes_translate R.enter a)
+    have hexit : Executes A (g.capacity + (R.stock + b))
+        (R.exitPath.map Arc.act) (g.capacity + (R.scale • g.output + b)) := by
+      simpa only [add_assoc] using (executes_translate R.leave b)
+    exact canReach_trans (circR_reach_of_word (executes_repeat (c := g.capacity) hentry m))
+      (canReach_trans (circR_reach_of_word hmid)
+        (circR_reach_of_word (executes_repeat (c := g.capacity) hexit m)))
 
 end BvasReach.M4.VAS
