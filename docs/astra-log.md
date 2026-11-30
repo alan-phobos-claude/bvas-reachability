@@ -37,3 +37,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-29 | high | M4.6 Depth proofs, batches d1 and d2 (`m46-sec-d1/d2`, 7 proofs, +200 lines): 2 errors, then 0 | ~106,868 |
 | 2026-11-30 | high | M4.6 VAS-half proofs, 20 batches queued 00:30 (`m46-vas-r1..r4` Runs, `p1..p5` Production, `c1..c5` Circulation, `t1..t3` TransformerCone, `m1..m3` Masked; batch plan in docs/M4.6-vas-skeleton.md) | queued |
 | 2026-11-30 | high | M4.6 Depth proofs, batches d3 and d4 (`m46-sec-d3/d4`, 5 proofs, +122 lines; Depth.lean now sorry-free): 2 errors, then 0 | ~107,254 |
+| 2026-11-30 | high | M4.6 Extend proofs, batches e1 and e2 (`m46-sec-e1/e2`, 6 proofs, +101 lines; Extend.lean now sorry-free, `reach_extend_eq` closed via `IsInductive` both ways). **0 errors on the first CI run** (46375510702) | ~107,953 |
