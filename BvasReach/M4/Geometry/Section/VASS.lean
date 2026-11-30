@@ -84,6 +84,207 @@ noncomputable def binaryDelta (V : VASS Q (d + e)) (out : Q) (r : ZVec d) :
         [⟨pairState out out, 0, transferState Q⟩] ++ loops ++
         [⟨transferState Q, blocks r 0 0, deltaOut Q⟩] }
 
+private theorem binaryPair_append_eq {m k : ℕ} {A : Type}
+    {a c : Fin m → A} {b f : Fin k → A} :
+    Fin.append a b = Fin.append c f ↔ a = c ∧ b = f := by
+  constructor
+  · intro h
+    constructor
+    · funext i
+      simpa only [Fin.append_left] using congrFun h (Fin.castAdd k i)
+    · funext i
+      simpa only [Fin.append_right] using congrFun h (Fin.natAdd m i)
+  · rintro ⟨rfl, rfl⟩
+    rfl
+
+private theorem binaryPair_split {m : ℕ} (w : NVec (d + (m + m))) :
+    ∃ x : NVec d, ∃ u v : NVec m, w = blocks x u v := by
+  have splitVec {a b : ℕ} (z : NVec (a + b)) :
+      ∃ l : NVec a, ∃ t : NVec b, z = Fin.append l t := by
+    -- CHECK: Fin.append_castAdd_natAdd
+    exact ⟨_, _, (Fin.append_castAdd_natAdd (f := z)).symm⟩
+  obtain ⟨x, z, hz⟩ := splitVec (a := d) (b := m + m) w
+  obtain ⟨u, v, huv⟩ := splitVec (a := m) (b := m) z
+  exact ⟨x, u, v, hz.trans (congrArg (Fin.append x) huv)⟩
+
+private theorem binaryPair_append_update {m k : ℕ}
+    {a c : NVec m} {b f : NVec k} {g : ZVec m} {h : ZVec k} :
+    natToInt (Fin.append a b) =
+        natToInt (Fin.append c f) + Fin.append g h ↔
+      natToInt a = natToInt c + g ∧ natToInt b = natToInt f + h := by
+  constructor
+  · intro he
+    constructor
+    · funext i
+      simpa only [natToInt_apply, Pi.add_apply, Fin.append_left] using
+        congrFun he (Fin.castAdd k i)
+    · funext i
+      simpa only [natToInt_apply, Pi.add_apply, Fin.append_right] using
+        congrFun he (Fin.natAdd m i)
+  · rintro ⟨hl, hr⟩
+    funext j
+    refine Fin.addCases (fun i => ?_) (fun i => ?_) j
+    · simpa only [natToInt_apply, Pi.add_apply, Fin.append_left] using
+        congrFun hl i
+    · simpa only [natToInt_apply, Pi.add_apply, Fin.append_right] using
+        congrFun hr i
+
+private theorem binaryPair_blocks_update {m : ℕ}
+    {x y : NVec d} {u v s t : NVec m} {f : ZVec d} {g h : ZVec m} :
+    natToInt (blocks x u v) =
+        natToInt (blocks y s t) + blocks f g h ↔
+      natToInt x = natToInt y + f ∧
+      natToInt u = natToInt s + g ∧ natToInt v = natToInt t + h := by
+  simp only [blocks, binaryPair_append_update]
+
+private theorem binaryPair_mem_enumerate {A : Type} [Fintype A] (a : A) :
+    a ∈ enumerate A := by
+  unfold enumerate
+  exact List.mem_ofFn.mpr
+    ⟨(Fintype.equivFin A) a, (Fintype.equivFin A).symm_apply_apply a⟩
+
+private theorem binaryPair_init (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    (p q : Q) (x : NVec d) (u v : NVec (d + e)) :
+    (pairState p q, blocks x u v) ∈ (binaryDelta V out r).init ↔
+      x = 0 ∧ (p, u) ∈ V.init ∧ (q, v) ∈ V.init := by
+  simp only [binaryDelta, List.mem_flatMap, List.mem_map]
+  constructor
+  · rintro ⟨⟨p₀, u₀⟩, hl, ⟨q₀, v₀⟩, hr, he⟩
+    simp only [Prod.mk.injEq, pairState, Option.some.injEq, blocks,
+      binaryPair_append_eq] at he
+    rcases he with ⟨⟨rfl, rfl⟩, hx, rfl, rfl⟩
+    exact ⟨hx.symm, hl, hr⟩
+  · rintro ⟨rfl, hl, hr⟩
+    exact ⟨(p, u), hl, (q, v), hr, rfl⟩
+
+private theorem binaryPair_edge (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    (b : VASSEdge (DeltaState Q) (d + CopySpace d e)) {p q : Q}
+    (hd : b.dst = pairState p q) :
+    b ∈ (binaryDelta V out r).edges ↔
+      (∃ z : Q, ∃ a ∈ V.edges,
+        (⟨pairState a.src z, blocks 0 a.effect 0, pairState a.dst z⟩ :
+          VASSEdge (DeltaState Q) (d + CopySpace d e)) = b) ∨
+      (∃ z : Q, ∃ a ∈ V.edges,
+        (⟨pairState z a.src, blocks 0 0 a.effect, pairState z a.dst⟩ :
+          VASSEdge (DeltaState Q) (d + CopySpace d e)) = b) := by
+  simp only [binaryDelta, List.mem_append, List.mem_flatMap, List.mem_map,
+    binaryPair_mem_enumerate, true_and, List.mem_cons, List.not_mem_nil,
+    or_false, or_assoc]
+  constructor
+  · rintro (hl | hr | henter | hloop | hexit)
+    · exact Or.inl hl
+    · exact Or.inr hr
+    · subst b
+      simp [transferState, pairState] at hd
+    · rcases hloop with ⟨i, h | h⟩ <;> subst b <;>
+        simp [transferState, pairState] at hd
+    · subst b
+      simp [deltaOut, pairState] at hd
+  · rintro (hl | hr)
+    · exact Or.inl hl
+    · exact Or.inr (Or.inl hr)
+
+private theorem binaryPair_step (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    (k : DeltaState Q) (p q : Q) (y x : NVec d)
+    (s t u v : NVec (d + e)) :
+    (binaryDelta V out r).Step (k, blocks y s t)
+        (pairState p q, blocks x u v) ↔
+      x = y ∧
+        ((∃ j : Q, k = pairState j q ∧ v = t ∧ V.Step (j, s) (p, u)) ∨
+         (∃ j : Q, k = pairState p j ∧ u = s ∧ V.Step (j, t) (q, v))) := by
+  constructor
+  · rintro ⟨b, hb, hs, hd, he⟩
+    change b.dst = pairState p q at hd
+    rcases (binaryPair_edge V out r b hd).mp hb with
+      ⟨z, a, ha, rfl⟩ | ⟨z, a, ha, rfl⟩
+    · change pairState a.dst z = pairState p q at hd
+      have hstates : a.dst = p ∧ z = q := by
+        simpa only [pairState, Option.some.injEq, Prod.mk.injEq] using hd
+      obtain ⟨hp, hz⟩ := hstates
+      subst z
+      change natToInt (blocks x u v) =
+        natToInt (blocks y s t) + blocks 0 a.effect 0 at he
+      obtain ⟨hx, hu, hv⟩ := binaryPair_blocks_update.mp he
+      exact ⟨natToInt_injective (hx.trans (add_zero _)),
+        Or.inl ⟨a.src, hs.symm, natToInt_injective (hv.trans (add_zero _)),
+          a, ha, rfl, hp, hu⟩⟩
+    · change pairState z a.dst = pairState p q at hd
+      have hstates : z = p ∧ a.dst = q := by
+        simpa only [pairState, Option.some.injEq, Prod.mk.injEq] using hd
+      obtain ⟨hz, hq⟩ := hstates
+      subst z
+      change natToInt (blocks x u v) =
+        natToInt (blocks y s t) + blocks 0 0 a.effect at he
+      obtain ⟨hx, hu, hv⟩ := binaryPair_blocks_update.mp he
+      exact ⟨natToInt_injective (hx.trans (add_zero _)),
+        Or.inr ⟨a.src, hs.symm, natToInt_injective (hu.trans (add_zero _)),
+          a, ha, rfl, hq, hv⟩⟩
+  · rintro ⟨hx, hside⟩
+    subst x
+    rcases hside with ⟨j, hk, hv, hstep⟩ | ⟨j, hk, hu, hstep⟩
+    · subst k
+      subst v
+      obtain ⟨a, ha, hsrc, hdst, he⟩ := hstep
+      let b : VASSEdge (DeltaState Q) (d + CopySpace d e) :=
+        ⟨pairState a.src q, blocks 0 a.effect 0, pairState a.dst q⟩
+      have hd : b.dst = pairState p q :=
+        congrArg (fun z => pairState z q) hdst
+      refine ⟨b, (binaryPair_edge V out r b hd).mpr
+        (Or.inl ⟨q, a, ha, rfl⟩), congrArg (fun z => pairState z q) hsrc,
+        hd, ?_⟩
+      change natToInt (blocks y u t) =
+        natToInt (blocks y s t) + blocks 0 a.effect 0
+      exact binaryPair_blocks_update.mpr
+        ⟨(add_zero _).symm, he, (add_zero _).symm⟩
+    · subst k
+      subst u
+      obtain ⟨a, ha, hsrc, hdst, he⟩ := hstep
+      let b : VASSEdge (DeltaState Q) (d + CopySpace d e) :=
+        ⟨pairState p a.src, blocks 0 0 a.effect, pairState p a.dst⟩
+      have hd : b.dst = pairState p q :=
+        congrArg (fun z => pairState p z) hdst
+      refine ⟨b, (binaryPair_edge V out r b hd).mpr
+        (Or.inr ⟨p, a, ha, rfl⟩), congrArg (fun z => pairState p z) hsrc,
+        hd, ?_⟩
+      change natToInt (blocks y s v) =
+        natToInt (blocks y s t) + blocks 0 0 a.effect
+      exact binaryPair_blocks_update.mpr
+        ⟨(add_zero _).symm, (add_zero _).symm, he⟩
+
+private theorem binaryPair_path_sound (V : VASS Q (d + e)) (out : Q)
+    (r : ZVec d) {start finish : DeltaState Q × NVec (d + CopySpace d e)}
+    (hstart : start ∈ (binaryDelta V out r).init)
+    (hpath : (binaryDelta V out r).CanReach start finish) :
+    ∀ (p q : Q) (x : NVec d) (u v : NVec (d + e)),
+      finish = (pairState p q, blocks x u v) →
+        x = 0 ∧ (p, u) ∈ V.ReachSet ∧ (q, v) ∈ V.ReachSet := by
+  change Relation.ReflTransGen (binaryDelta V out r).Step start finish at hpath
+  induction hpath with
+  | refl =>
+      intro p q x u v hend
+      rw [hend] at hstart
+      obtain ⟨hx, hl, hr⟩ := (binaryPair_init V out r p q x u v).mp hstart
+      exact ⟨hx, ⟨(p, u), hl, Relation.ReflTransGen.refl⟩,
+        ⟨(q, v), hr, Relation.ReflTransGen.refl⟩⟩
+  | @tail mid dest _ hmove ih =>
+      intro p q x u v hend
+      subst dest
+      rcases mid with ⟨k, w⟩
+      obtain ⟨y, s, t, rfl⟩ := binaryPair_split (d := d) (m := d + e) w
+      obtain ⟨hx, hside⟩ :=
+        (binaryPair_step V out r k p q y x s t u v).mp hmove
+      rcases hside with ⟨j, hk, hv, hstep⟩ | ⟨j, hk, hu, hstep⟩
+      · subst k
+        subst v
+        obtain ⟨hy, ⟨source, hinit, hleft⟩, hr⟩ := ih j q y s t rfl
+        exact ⟨hx.trans hy,
+          ⟨source, hinit, Relation.ReflTransGen.tail hleft hstep⟩, hr⟩
+      · subst k
+        subst u
+        obtain ⟨hy, hl, ⟨source, hinit, hright⟩⟩ := ih p j y s t rfl
+        exact ⟨hx.trans hy, hl,
+          ⟨source, hinit, Relation.ReflTransGen.tail hright hstep⟩⟩
+
 /-- arXiv:2609.15869, Lemma 5.1, Proof 5.2, plan §§2, 4. At *every*
 product state, the two whole vectors are independently reachable. This
 includes arbitrary residual auxiliary values and zero-step runs. -/
@@ -91,7 +292,301 @@ theorem binaryDelta_pair_iff (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
     (p q : Q) (x : NVec d) (u v : NVec (d + e)) :
     (pairState p q, blocks x u v) ∈ (binaryDelta V out r).ReachSet ↔
       x = 0 ∧ (p, u) ∈ V.ReachSet ∧ (q, v) ∈ V.ReachSet := by
-  sorry
+  constructor
+  · rintro ⟨start, hstart, hpath⟩
+    exact binaryPair_path_sound V out r hstart hpath p q x u v rfl
+  · rintro ⟨hx, ⟨s, hs, hleft⟩, ⟨t, ht, hright⟩⟩
+    subst x
+    let D := binaryDelta V out r
+    let pack (a b : Q × NVec (d + e)) :
+        DeltaState Q × NVec (d + CopySpace d e) :=
+      (pairState a.1 b.1, blocks (0 : NVec d) a.2 b.2)
+    have hinit : pack s t ∈ D.init :=
+      (binaryPair_init V out r s.1 t.1 0 s.2 t.2).mpr ⟨rfl, hs, ht⟩
+    have hl : D.CanReach (pack s t) (pack (p, u) t) := by
+      -- CHECK: Relation.ReflTransGen.lift
+      refine Relation.ReflTransGen.lift (r := V.Step) (p := D.Step)
+        (fun a => pack a t) ?_ s (p, u) hleft
+      intro a b hab
+      exact (binaryPair_step V out r (pairState a.1 t.1) b.1 t.1
+        0 0 a.2 t.2 b.2 t.2).mpr
+        ⟨rfl, Or.inl ⟨a.1, rfl, rfl, hab⟩⟩
+    have hr : D.CanReach (pack (p, u) t) (pack (p, u) (q, v)) := by
+      refine Relation.ReflTransGen.lift (r := V.Step) (p := D.Step)
+        (pack (p, u)) ?_ t (q, v) hright
+      intro a b hab
+      exact (binaryPair_step V out r (pairState p a.1) p b.1
+        0 0 u a.2 u b.2).mpr
+        ⟨rfl, Or.inr ⟨a.1, rfl, rfl, hab⟩⟩
+    exact ⟨pack s t, hinit, Relation.ReflTransGen.trans hl hr⟩
+
+private abbrev v2Pack {A : Type} (x l : Fin d → A) (a : Fin e → A)
+    (t : Fin d → A) (c : Fin e → A) :=
+  blocks x (Fin.append l a) (Fin.append t c)
+
+private theorem v2_append_zero {A : Type} [Zero A] {m n : ℕ} :
+    Fin.append (0 : Fin m → A) (0 : Fin n → A) = 0 := by
+  funext i
+  induction i using Fin.addCases <;>
+    simp only [Fin.append_left, Fin.append_right, Pi.zero_apply]
+
+private theorem v2_append_add {A : Type} [Add A] {m n : ℕ}
+    (x u : Fin m → A) (y v : Fin n → A) :
+    Fin.append x y + Fin.append u v = Fin.append (x + u) (y + v) := by
+  funext i
+  induction i using Fin.addCases <;>
+    simp only [Pi.add_apply, Fin.append_left, Fin.append_right]
+
+private theorem v2_append_cast {m n : ℕ} (u : NVec m) (v : NVec n) :
+    natToInt (Fin.append u v) = Fin.append (natToInt u) (natToInt v) := by
+  funext i
+  induction i using Fin.addCases <;>
+    simp only [natToInt_apply, Fin.append_left, Fin.append_right]
+
+private theorem v2_append_eq {A : Type} {m n : ℕ}
+    {u x : Fin m → A} {v y : Fin n → A} :
+    Fin.append u v = Fin.append x y ↔ u = x ∧ v = y := by
+  constructor
+  · intro h
+    constructor
+    · funext i
+      simpa only [Fin.append_left] using congrFun h (Fin.castAdd n i)
+    · funext i
+      simpa only [Fin.append_right] using congrFun h (Fin.natAdd m i)
+  · rintro ⟨rfl, rfl⟩
+    rfl
+
+private theorem v2_split_append {m n : ℕ} (w : NVec (m + n)) :
+    ∃ (u : NVec m) (v : NVec n), w = Fin.append u v := by
+  refine ⟨fun i => w (Fin.castAdd n i), fun i => w (Fin.natAdd m i), ?_⟩
+  -- CHECK: Fin.append_castAdd_natAdd
+  exact Fin.append_castAdd_natAdd.symm
+
+private theorem v2_split_blocks {m : ℕ} (w : NVec (d + (m + m))) :
+    ∃ (x : NVec d) (u v : NVec m), w = blocks x u v := by
+  obtain ⟨x, b, hb⟩ := v2_split_append (m := d) (n := m + m) w
+  obtain ⟨u, v, huv⟩ := v2_split_append (m := m) (n := m) b
+  exact ⟨x, u, v, by rw [hb, huv]; rfl⟩
+
+private theorem v2_split_pack (w : NVec (d + CopySpace d e)) :
+    ∃ (x l : NVec d) (a : NVec e) (t : NVec d) (c : NVec e),
+      w = v2Pack x l a t c := by
+  obtain ⟨x, u, v, h⟩ := v2_split_blocks (d := d) (m := d + e) w
+  obtain ⟨l, a, hu⟩ := v2_split_append (m := d) (n := e) u
+  obtain ⟨t, c, hv⟩ := v2_split_append (m := d) (n := e) v
+  exact ⟨x, l, a, t, c, by simpa only [hu, hv] using h⟩
+
+private def v2Bump (i : Fin d) : NVec d :=
+  fun j => if j = i then 1 else 0
+
+private theorem v2_bump_cast (i : Fin d) :
+    natToInt (v2Bump i) = unitZ i := by
+  funext j
+  by_cases h : j = i <;> simp [natToInt_apply, v2Bump, unitZ, h]
+
+private def v2Loop (Q : Type) (e : ℕ) (u v : NVec d) :
+    VASSEdge (DeltaState Q) (d + CopySpace d e) :=
+  ⟨transferState Q,
+   v2Pack (natToInt (u + v)) (-natToInt u) (0 : ZVec e) (-natToInt v) 0,
+   transferState Q⟩
+
+private theorem v2_mem_enumerate {A : Type} [Fintype A] (a : A) :
+    a ∈ enumerate A := by
+  unfold enumerate
+  exact List.mem_ofFn.mpr
+    ⟨Fintype.equivFin A a, (Fintype.equivFin A).symm_apply_apply a⟩
+
+private theorem v2_edge_mem (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    (k : VASSEdge (DeltaState Q) (d + CopySpace d e)) :
+    k ∈ (binaryDelta V out r).edges ↔
+      (∃ q, ∃ b ∈ V.edges,
+        VASSEdge.mk (pairState b.src q) (blocks 0 b.effect 0)
+          (pairState b.dst q) = k) ∨
+      (∃ p, ∃ b ∈ V.edges,
+        VASSEdge.mk (pairState p b.src) (blocks 0 0 b.effect)
+          (pairState p b.dst) = k) ∨
+      k = ⟨pairState out out, 0, transferState Q⟩ ∨
+      (∃ i : Fin d,
+        k = v2Loop Q e (v2Bump i) 0 ∨ k = v2Loop Q e 0 (v2Bump i)) ∨
+      k = ⟨transferState Q, blocks r 0 0, deltaOut Q⟩ := by
+  classical
+  simp only [binaryDelta, List.mem_append, List.mem_flatMap, List.mem_map,
+    List.mem_cons, List.not_mem_nil, or_false, v2_mem_enumerate, true_and,
+    or_assoc, v2Loop, v2Pack, add_zero, zero_add, natToInt_zero,
+    neg_zero, v2_bump_cast, v2_append_zero]
+
+private theorem v2_step_cases (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    {s z : DeltaState Q × NVec (d + CopySpace d e)}
+    (h : (binaryDelta V out r).Step s z) :
+    (∃ p q p' q' : Q, s.1 = pairState p q ∧ z.1 = pairState p' q') ∨
+    (s.1 = pairState out out ∧ z.1 = transferState Q ∧ z.2 = s.2) ∨
+    (s.1 = transferState Q ∧ z.1 = transferState Q ∧
+      ∃ u v : NVec d,
+        natToInt z.2 = natToInt s.2 + (v2Loop Q e u v).effect) ∨
+    (s.1 = transferState Q ∧ z.1 = deltaOut Q ∧
+      natToInt z.2 = natToInt s.2 + blocks r 0 0) := by
+  obtain ⟨k, hk, hs, hz, he⟩ := h
+  rcases (v2_edge_mem V out r k).mp hk with
+    ⟨q, b, _, rfl⟩ | ⟨p, b, _, rfl⟩ | rfl | ⟨i, hi⟩ | rfl
+  · exact Or.inl ⟨b.src, q, b.dst, q, hs.symm, hz.symm⟩
+  · exact Or.inl ⟨p, b.src, p, b.dst, hs.symm, hz.symm⟩
+  · refine Or.inr (Or.inl ⟨hs.symm, hz.symm, natToInt_injective ?_⟩)
+    change natToInt z.2 = natToInt s.2 + 0 at he
+    simpa only [add_zero] using he
+  · rcases hi with rfl | rfl
+    · exact Or.inr (Or.inr (Or.inl
+        ⟨hs.symm, hz.symm, v2Bump i, 0, he⟩))
+    · exact Or.inr (Or.inr (Or.inl
+        ⟨hs.symm, hz.symm, 0, v2Bump i, he⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨hs.symm, hz.symm, he⟩))
+
+private theorem v2_loop_balance (Q : Type)
+    (x l t y l' t' u v : NVec d) (a c a' c' : NVec e) :
+    natToInt (v2Pack y l' a' t' c') =
+        natToInt (v2Pack x l a t c) + (v2Loop Q e u v).effect ↔
+      a' = a ∧ c' = c ∧ l = l' + u ∧ t = t' + v ∧ y = x + u + v := by
+  simp only [v2Loop, v2Pack, blocks, v2_append_cast, v2_append_add,
+    v2_append_eq, add_zero, ← sub_eq_add_neg, eq_sub_iff_add_eq,
+    ← natToInt_add, natToInt_eq_iff, add_assoc]
+  constructor
+  · rintro ⟨hy, ⟨hl, ha⟩, ht, hc⟩
+    exact ⟨ha, hc, hl.symm, ht.symm, hy⟩
+  · rintro ⟨ha, hc, hl, ht, hy⟩
+    exact ⟨hy, ⟨hl.symm, ha⟩, ht.symm, hc⟩
+
+private theorem v2_path_balance (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    (x l t : NVec d) (a c : NVec e)
+    {z : DeltaState Q × NVec (d + CopySpace d e)}
+    (h : (binaryDelta V out r).CanReach
+      (transferState Q, v2Pack x l a t c) z) :
+    (∀ p q : Q, z.1 ≠ pairState p q) ∧
+    (z.1 = transferState Q →
+      ∀ (y l' t' : NVec d) (a' c' : NVec e),
+        z.2 = v2Pack y l' a' t' c' →
+        a' = a ∧ c' = c ∧
+        ∃ u v : NVec d, l = l' + u ∧ t = t' + v ∧ y = x + u + v) := by
+  change Relation.ReflTransGen (binaryDelta V out r).Step _ z at h
+  induction h with
+  | refl =>
+    constructor
+    · intro p q hq
+      cases hq
+    · intro _ y l' t' a' c' he
+      change v2Pack x l a t c = v2Pack y l' a' t' c' at he
+      simp only [v2Pack, blocks, v2_append_eq] at he
+      rcases he with ⟨rfl, ⟨rfl, rfl⟩, rfl, rfl⟩
+      exact ⟨rfl, rfl, 0, 0, by simp, by simp, by simp⟩
+  | @tail m z _ step ih =>
+    rcases v2_step_cases V out r step with
+      ⟨p, q, p', q', hm, _⟩ | ⟨hm, _, _⟩ |
+      ⟨hm, hz, du, dv, he⟩ | ⟨_, hz, _⟩
+    · exact (ih.1 p q hm).elim
+    · exact (ih.1 out out hm).elim
+    · constructor
+      · intro p q hq
+        rw [hz] at hq
+        cases hq
+      · intro _ y l' t' a' c' hlast
+        obtain ⟨g, b, f, k, j, hmid⟩ := v2_split_pack (d := d) (e := e) m.2
+        obtain ⟨hf, hj, u, v, hb, hk, hg⟩ := ih.2 hm g b k f j hmid
+        rw [hlast, hmid] at he
+        obtain ⟨ha', hc', hb', hk', hy⟩ :=
+          (v2_loop_balance Q g b k y l' t' du dv f j a' c').mp he
+        refine ⟨ha'.trans hf, hc'.trans hj, u + du, v + dv, ?_, ?_, ?_⟩
+        · rw [hb, hb'] <;> ac_rfl
+        · rw [hk, hk'] <;> ac_rfl
+        · rw [hy, hg] <;> ac_rfl
+    · constructor
+      · intro p q hq
+        rw [hz] at hq
+        cases hq
+      · intro ht
+        rw [hz] at ht
+        cases ht
+
+private theorem v2_bump_induction (P : NVec d → Prop) (h0 : P 0)
+    (hadd : ∀ (w : NVec d) (i : Fin d), P w → P (w + v2Bump i))
+    (z : NVec d) : P z := by
+  classical
+  have aux : ∀ k (w : NVec d), coordinateSum w = k → P w := by
+    intro k
+    induction k using Nat.strong_induction_on
+    rename_i k ih
+    intro w hk
+    by_cases hw : w = 0
+    · simpa only [hw] using h0
+    · have hex : ∃ i : Fin d, w i ≠ 0 := by
+        by_contra hn
+        apply hw
+        funext i
+        by_contra hi
+        exact hn ⟨i, hi⟩
+      obtain ⟨i, hi⟩ := hex
+      let b := w - v2Bump i
+      have he : w = b + v2Bump i := by
+        funext j
+        by_cases hj : j = i
+        · subst j
+          simp only [b, Pi.add_apply, Pi.sub_apply, v2Bump, if_pos rfl]
+          omega
+        · simp only [b, Pi.add_apply, Pi.sub_apply, v2Bump, if_neg hj,
+            Nat.sub_zero, Nat.add_zero]
+      have hn : v2Bump i ≠ 0 := by
+        intro hz
+        have hh := congrFun hz i
+        simp [v2Bump] at hh
+      have hp := coordinateSum_pos hn
+      have hs : coordinateSum w = coordinateSum b + coordinateSum (v2Bump i) :=
+        (congrArg coordinateSum he).trans (coordinateSum_add b (v2Bump i))
+      have hb : P b := ih (coordinateSum b) (by omega) b rfl
+      exact he.symm ▸ hadd b i hb
+  exact aux (coordinateSum z) z rfl
+
+private theorem v2_withdraw (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    (x l t u v : NVec d) (a c : NVec e) :
+    (binaryDelta V out r).CanReach
+      (transferState Q, v2Pack x (l + u) a (t + v) c)
+      (transferState Q, v2Pack (x + u + v) l a t c) := by
+  let P : NVec d → NVec d → Prop := fun b k =>
+    ∀ g l₀ t₀ : NVec d, (binaryDelta V out r).CanReach
+      (transferState Q, v2Pack g (l₀ + b) a (t₀ + k) c)
+      (transferState Q, v2Pack (g + b + k) l₀ a t₀ c)
+  have base : P 0 0 := by
+    intro g l₀ t₀
+    simp only [add_zero] <;> exact Relation.ReflTransGen.refl
+  have join : ∀ {b k b' k' : NVec d},
+      P b k → P b' k' → P (b + b') (k + k') := by
+    intro b k b' k' h₁ h₂ g l₀ t₀
+    have firstRun := h₁ g (l₀ + b') (t₀ + k')
+    have secondRun := h₂ (g + b + k) l₀ t₀
+    simpa only [add_assoc, add_left_comm, add_comm] using
+      Relation.ReflTransGen.trans firstRun secondRun
+  have one : ∀ (b k : NVec d),
+      v2Loop Q e b k ∈ (binaryDelta V out r).edges → P b k := by
+    intro b k hm g l₀ t₀
+    apply Relation.ReflTransGen.single
+    refine ⟨v2Loop Q e b k, hm, rfl, rfl, ?_⟩
+    exact (v2_loop_balance Q g (l₀ + b) (t₀ + k) (g + b + k)
+      l₀ t₀ b k a c a c).mpr ⟨rfl, rfl, rfl, rfl, rfl⟩
+  have leftOne (i : Fin d) : P (v2Bump i) 0 := by
+    apply one
+    exact (v2_edge_mem V out r _).mpr
+      (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, Or.inl rfl⟩))))
+  have rightOne (i : Fin d) : P 0 (v2Bump i) := by
+    apply one
+    exact (v2_edge_mem V out r _).mpr
+      (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, Or.inr rfl⟩))))
+  have leftRun : P u 0 := by
+    apply v2_bump_induction (fun b => P b 0) base _ u
+    intro b i hb
+    simpa only [add_zero] using join hb (leftOne i)
+  have rightRun : P 0 v := by
+    apply v2_bump_induction (fun k => P 0 k) base _ v
+    intro k i hk
+    simpa only [add_zero] using join hk (rightOne i)
+  have both : P u v := by
+    simpa only [add_zero, zero_add] using join leftRun rightRun
+  exact both x l t
 
 /-- arXiv:2609.15869, Lemma 5.1, transfer loops, plan §4. Between
 two visits to `q!`, the transferred amounts are exactly independent
@@ -103,7 +598,60 @@ theorem binaryDelta_transfer_iff (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
       (transferState Q, blocks y (Fin.append l' a') (Fin.append t' c')) ↔
       a' = a ∧ c' = c ∧
       ∃ u v : NVec d, l = l' + u ∧ t = t' + v ∧ y = x + u + v := by
-  sorry
+  constructor
+  · intro h
+    exact (v2_path_balance V out r x l t a c h).2 rfl y l' t' a' c' rfl
+  · rintro ⟨rfl, rfl, u, v, hl, ht, hy⟩
+    rw [hl, ht, hy]
+    exact v2_withdraw V out r x l' t' u v a c
+
+private theorem v2_initial_pair (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    {s : DeltaState Q × NVec (d + CopySpace d e)}
+    (hi : s ∈ (binaryDelta V out r).init) :
+    ∃ p q : Q, s.1 = pairState p q := by
+  simp only [binaryDelta, List.mem_flatMap, List.mem_map] at hi
+  obtain ⟨b, _, k, _, rfl⟩ := hi
+  exact ⟨b.1, k.1, rfl⟩
+
+private theorem v2_entry_path (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
+    {s z : DeltaState Q × NVec (d + CopySpace d e)}
+    (hi : s ∈ (binaryDelta V out r).init)
+    (h : (binaryDelta V out r).CanReach s z) :
+    z.1 = transferState Q →
+      ∃ w : NVec (d + CopySpace d e),
+        (pairState out out, w) ∈ (binaryDelta V out r).ReachSet ∧
+        (binaryDelta V out r).CanReach (transferState Q, w) z := by
+  change Relation.ReflTransGen (binaryDelta V out r).Step s z at h
+  induction h with
+  | refl =>
+    intro hz
+    obtain ⟨p, q, hs⟩ := v2_initial_pair V out r hi
+    rw [hs] at hz
+    cases hz
+  | @tail m z path step ih =>
+    intro hz
+    rcases v2_step_cases V out r step with
+      ⟨p, q, p', q', _, hd⟩ | ⟨hs, _, he⟩ | ⟨hs, _, _⟩ | ⟨_, hd, _⟩
+    · rw [hd] at hz
+      cases hz
+    · refine ⟨m.2, ?_, ?_⟩
+      · have hm : (pairState out out, m.2) = m := Prod.ext hs.symm rfl
+        rw [hm]
+        exact ⟨s, hi, path⟩
+      · have hd : (transferState Q, m.2) = z := Prod.ext hz.symm he.symm
+        rw [hd]
+        exact Relation.ReflTransGen.refl
+    · obtain ⟨w, hw, run⟩ := ih hs
+      exact ⟨w, hw, Relation.ReflTransGen.tail run step⟩
+    · rw [hd] at hz
+      cases hz
+
+private theorem v2_exit_balance (r : ZVec d) (g x : NVec d)
+    (u v u' v' : NVec (d + e)) :
+    natToInt (blocks x u' v') = natToInt (blocks g u v) + blocks r 0 0 ↔
+      natToInt x = natToInt g + r ∧ u' = u ∧ v' = v := by
+  simp only [blocks, v2_append_cast, v2_append_add, v2_append_eq,
+    add_zero, natToInt_eq_iff]
 
 /-- arXiv:2609.15869, Lemma 5.1, binary rule image, plan §§2, 4.
 A clean exit forces complete transfer and clean child sections. -/
@@ -112,7 +660,83 @@ theorem binaryDelta_slice_iff (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
     x ∈ (binaryDelta V out r).slice (deltaOut Q) ↔
       ∃ u ∈ V.slice out, ∃ v ∈ V.slice out,
         natToInt x = natToInt u + natToInt v + r := by
-  sorry
+  have clean :
+      Fin.append x (0 : NVec (CopySpace d e)) =
+        blocks x (0 : NVec (d + e)) 0 := by
+    simp only [blocks, v2_append_zero]
+  constructor
+  · intro hx
+    change (deltaOut Q, Fin.append x (0 : NVec (CopySpace d e))) ∈
+      (binaryDelta V out r).ReachSet at hx
+    obtain ⟨s, hi, path⟩ := hx
+    rcases Relation.ReflTransGen.cases_tail path with hsame | ⟨m, hm, step⟩
+    · obtain ⟨p, q, hs⟩ := v2_initial_pair V out r hi
+      rw [← hsame] at hs
+      cases hs
+    · have last : m.1 = transferState Q ∧
+          natToInt (Fin.append x (0 : NVec (CopySpace d e))) =
+            natToInt m.2 + blocks r 0 0 := by
+        rcases v2_step_cases V out r step with
+          ⟨p, q, p', q', _, hd⟩ | ⟨_, hd, _⟩ | ⟨_, hd, _⟩ | ⟨hs, _, he⟩
+        · cases hd
+        · cases hd
+        · cases hd
+        · exact ⟨hs, he⟩
+      obtain ⟨hs, he⟩ := last
+      obtain ⟨w, pairRun, transferRun⟩ := v2_entry_path V out r hi hm hs
+      obtain ⟨g, b, k, hmid⟩ := v2_split_blocks (d := d) (m := d + e) m.2
+      rw [clean, hmid] at he
+      obtain ⟨hxg, hb, hk⟩ := (v2_exit_balance r g x b k 0 0).mp he
+      subst b
+      subst k
+      have hend : m = (transferState Q,
+          v2Pack g (0 : NVec d) (0 : NVec e) 0 0) := by
+        apply Prod.ext hs
+        simpa only [v2Pack, v2_append_zero] using hmid
+      obtain ⟨g₀, l, a, t, c, hw⟩ := v2_split_pack (d := d) (e := e) w
+      rw [hw] at pairRun
+      rw [hw, hend] at transferRun
+      obtain ⟨hg₀, hl, ht⟩ :=
+        (binaryDelta_pair_iff V out r out out g₀
+          (Fin.append l a) (Fin.append t c)).mp pairRun
+      obtain ⟨ha, hc, u, v, hlu, htv, hg⟩ :=
+        (binaryDelta_transfer_iff V out r g₀ g l 0 t 0 a 0 c 0).mp transferRun
+      subst a
+      subst c
+      rw [hg₀] at hg
+      simp only [zero_add] at hlu htv hg
+      refine ⟨l, hl, t, ht, ?_⟩
+      rw [hxg, hg, natToInt_add, hlu, htv]
+  · rintro ⟨u, hu, v, hv, hx⟩
+    let w := v2Pack (0 : NVec d) u (0 : NVec e) v 0
+    have pairRun : (pairState out out, w) ∈ (binaryDelta V out r).ReachSet :=
+      (binaryDelta_pair_iff V out r out out 0
+        (Fin.append u (0 : NVec e)) (Fin.append v (0 : NVec e))).mpr
+        ⟨rfl, hu, hv⟩
+    obtain ⟨s, hi, hp⟩ := pairRun
+    have enter : (binaryDelta V out r).Step
+        (pairState out out, w) (transferState Q, w) := by
+      refine ⟨⟨pairState out out, 0, transferState Q⟩, ?_, rfl, rfl, ?_⟩
+      · exact (v2_edge_mem V out r _).mpr (Or.inr (Or.inr (Or.inl rfl)))
+      · exact (add_zero (natToInt w)).symm
+    have move : (binaryDelta V out r).CanReach
+        (transferState Q, w)
+        (transferState Q, blocks (u + v) (0 : NVec (d + e)) 0) := by
+      have h := (binaryDelta_transfer_iff V out r 0 (u + v) u 0 v 0
+        (0 : NVec e) 0 0 0).mpr ⟨rfl, rfl, u, v, by simp, by simp, by simp⟩
+      simpa only [w, v2Pack, v2_append_zero] using h
+    have leave : (binaryDelta V out r).Step
+        (transferState Q, blocks (u + v) (0 : NVec (d + e)) 0)
+        (deltaOut Q, blocks x (0 : NVec (d + e)) 0) := by
+      refine ⟨⟨transferState Q, blocks r 0 0, deltaOut Q⟩, ?_, rfl, rfl, ?_⟩
+      · exact (v2_edge_mem V out r _).mpr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
+      · exact (v2_exit_balance (e := e) r (u + v) x 0 0 0 0).mpr
+          ⟨by simpa only [natToInt_add] using hx, rfl, rfl⟩
+    change (deltaOut Q, Fin.append x (0 : NVec (CopySpace d e))) ∈
+      (binaryDelta V out r).ReachSet
+    rw [clean]
+    exact ⟨s, hi, Relation.ReflTransGen.tail
+      (Relation.ReflTransGen.trans (Relation.ReflTransGen.tail hp enter) move) leave⟩
 
 /-- Disjoint union of like-dimensional machines. `some (i,p)` is private
 to component `i`. `none` is the common output. Direct initial points and
