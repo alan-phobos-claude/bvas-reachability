@@ -762,6 +762,98 @@ noncomputable def joinAtOutput {I : Type} [Fintype I] [Fintype Q]
         seeds.map fun x => (none, Fin.append x (0 : NVec e))
       edges := internal ++ exits ++ suffixes }
 
+private theorem joinSlice_mem_enumerate {A : Type} [Fintype A] (a : A) :
+    a ∈ enumerate A := by
+  unfold enumerate
+  exact List.mem_ofFn.mpr
+    ⟨(Fintype.equivFin A) a, (Fintype.equivFin A).symm_apply_apply a⟩
+
+section
+
+variable {I : Type} [Fintype I] [Fintype Q]
+variable (V : I → VASS Q (d + e)) (out : I → Q)
+variable (seeds : List (NVec d)) (unary : List (ZVec d))
+
+private theorem joinSlice_mem_init (s : Option (I × Q) × NVec (d + e)) :
+    s ∈ (joinAtOutput V out seeds unary).init ↔
+      (∃ i, ∃ t ∈ (V i).init, (some (i, t.1), t.2) = s) ∨
+      (∃ y ∈ seeds, (none, Fin.append y (0 : NVec e)) = s) := by
+  simp only [joinAtOutput, List.mem_append, List.mem_flatMap, List.mem_map,
+    joinSlice_mem_enumerate, true_and]
+
+private theorem joinSlice_mem_edge (b : VASSEdge (Option (I × Q)) (d + e)) :
+    b ∈ (joinAtOutput V out seeds unary).edges ↔
+      (∃ i, ∃ a ∈ (V i).edges,
+        (⟨some (i, a.src), a.effect, some (i, a.dst)⟩ :
+          VASSEdge (Option (I × Q)) (d + e)) = b) ∨
+      (∃ i, (⟨some (i, out i), 0, none⟩ :
+          VASSEdge (Option (I × Q)) (d + e)) = b) ∨
+      (∃ a ∈ unary, (⟨none, Fin.append a (0 : ZVec e), none⟩ :
+          VASSEdge (Option (I × Q)) (d + e)) = b) := by
+  simp only [joinAtOutput, List.mem_append, List.mem_flatMap, List.mem_map,
+    joinSlice_mem_enumerate, true_and, or_assoc]
+
+private theorem joinSlice_clean_effect (u : NVec (d + e)) (x : NVec d)
+    (a : ZVec d) :
+    natToInt (Fin.append x (0 : NVec e)) =
+        natToInt u + Fin.append a (0 : ZVec e) ↔
+      ∃ y : NVec d, u = Fin.append y (0 : NVec e) ∧
+        natToInt x = natToInt y + a := by
+  constructor
+  · intro h
+    let y : NVec d := fun j => u (Fin.castAdd e j)
+    refine ⟨y, ?_, ?_⟩
+    · apply funext
+      refine Fin.addCases (m := d) (n := e) ?_ ?_
+      · intro j
+        exact (Fin.append_left y (0 : NVec e) j).symm
+      · intro j
+        have hj := congrFun h (Fin.natAdd d j)
+        simp only [natToInt_apply, Pi.add_apply, Fin.append_right, Pi.zero_apply,
+          Nat.cast_zero, add_zero] at hj
+        simp only [Fin.append_right, Pi.zero_apply]
+        omega
+    · funext j
+      simpa only [natToInt_apply, Pi.add_apply, Fin.append_left, y] using
+        congrFun h (Fin.castAdd e j)
+  · rintro ⟨y, rfl, h⟩
+    apply funext
+    refine Fin.addCases (m := d) (n := e) ?_ ?_
+    · intro j
+      simpa only [natToInt_apply, Pi.add_apply, Fin.append_left] using
+        congrFun h j
+    · intro j
+      simp only [natToInt_apply, Pi.add_apply, Fin.append_right, Pi.zero_apply,
+        Nat.cast_zero, add_zero]
+
+private theorem joinSlice_component_exit (i : I) (w : NVec (d + e))
+    (hw : (out i, w) ∈ (V i).ReachSet) :
+    (none, w) ∈ (joinAtOutput V out seeds unary).ReachSet := by
+  let J := joinAtOutput V out seeds unary
+  let tag : Q × NVec (d + e) → Option (I × Q) × NVec (d + e) :=
+    fun s => (some (i, s.1), s.2)
+  have liftStep (s t : Q × NVec (d + e)) (h : (V i).Step s t) :
+      J.Step (tag s) (tag t) := by
+    obtain ⟨a, ha, hs, ht, he⟩ := h
+    refine ⟨⟨some (i, a.src), a.effect, some (i, a.dst)⟩, ?_, ?_, ?_, he⟩
+    · exact (joinSlice_mem_edge V out seeds unary _).2
+        (Or.inl ⟨i, a, ha, rfl⟩)
+    · exact congrArg (fun q : Q => some (i, q)) hs
+    · exact congrArg (fun q : Q => some (i, q)) ht
+  obtain ⟨s, hs, hp⟩ := hw
+  have htag : J.CanReach (tag s) (tag (out i, w)) :=
+    Relation.ReflTransGen.lift (r := (V i).Step) (p := J.Step)
+      tag liftStep s (out i, w) hp
+  have hexit : J.Step (tag (out i, w)) (none, w) := by
+    refine ⟨⟨some (i, out i), 0, none⟩, ?_, rfl, rfl, ?_⟩
+    · exact (joinSlice_mem_edge V out seeds unary _).2
+        (Or.inr (Or.inl ⟨i, rfl⟩))
+    · exact (add_zero (natToInt w)).symm
+  refine ⟨tag s, ?_, Relation.ReflTransGen.tail htag hexit⟩
+  exact (joinSlice_mem_init V out seeds unary _).2 (Or.inl ⟨i, s, hs, rfl⟩)
+
+end
+
 /-- arXiv:2609.15869, Lemma 5.1, disjoint unions, plan §2. Empty seed
 and unary lists give the finite union, including the empty union. With
 suffixes, all hidden coordinates retain their value after the exit. -/
@@ -771,7 +863,95 @@ theorem joinAtOutput_slice_iff {I : Type} [Fintype I] [Fintype Q]
     x ∈ (joinAtOutput V out seeds unary).slice none ↔
       ∃ y : NVec d, (y ∈ seeds ∨ ∃ i, y ∈ (V i).slice (out i)) ∧
         VAS.CanReach unary y x := by
-  sorry
+  let J := joinAtOutput V out seeds unary
+  let clean : NVec d → Option (I × Q) × NVec (d + e) :=
+    fun z => (none, Fin.append z (0 : NVec e))
+  constructor
+  · intro hx
+    let Good : NVec d → Prop := fun z =>
+      ∃ y : NVec d, (y ∈ seeds ∨ ∃ i, y ∈ (V i).slice (out i)) ∧
+        VAS.CanReach unary y z
+    let Inv : Option (I × Q) × NVec (d + e) → Prop := fun s =>
+      match s.1 with
+      | some (i, q) => (q, s.2) ∈ (V i).ReachSet
+      | none => ∀ z : NVec d, s.2 = Fin.append z (0 : NVec e) → Good z
+    have initial (s : Option (I × Q) × NVec (d + e)) (hs : s ∈ J.init) :
+        Inv s := by
+      rcases (joinSlice_mem_init V out seeds unary s).1 hs with
+        ⟨i, t, ht, rfl⟩ | ⟨y, hy, rfl⟩
+      · exact ⟨t, ht, Relation.ReflTransGen.refl⟩
+      · intro z hz
+        have hyz : y = z := by
+          funext j
+          simpa only [Fin.append_left] using congrFun hz (Fin.castAdd e j)
+        subst z
+        exact ⟨y, Or.inl hy, Relation.ReflTransGen.refl⟩
+    have preserve : ∀ s t, Inv s → J.Step s t → Inv t := by
+      rintro ⟨p, u⟩ ⟨q, v⟩ hu ⟨b, hb, hsrc, hdst, he⟩
+      rcases (joinSlice_mem_edge V out seeds unary b).1 hb with
+        ⟨i, a, ha, rfl⟩ | ⟨i, rfl⟩ | ⟨a, ha, rfl⟩
+      · change some (i, a.src) = p at hsrc
+        change some (i, a.dst) = q at hdst
+        subst p
+        subst q
+        change (a.src, u) ∈ (V i).ReachSet at hu
+        obtain ⟨s, hs, hp⟩ := hu
+        have hstep : (V i).Step (a.src, u) (a.dst, v) :=
+          ⟨a, ha, rfl, rfl, he⟩
+        exact ⟨s, hs, Relation.ReflTransGen.tail hp hstep⟩
+      · change some (i, out i) = p at hsrc
+        change none = q at hdst
+        subst p
+        subst q
+        change (out i, u) ∈ (V i).ReachSet at hu
+        change natToInt v = natToInt u + 0 at he
+        have hvu : v = u := natToInt_injective (by simpa only [add_zero] using he)
+        intro z hz
+        have hclean : u = Fin.append z (0 : NVec e) := hvu.symm.trans hz
+        rw [hclean] at hu
+        exact ⟨z, Or.inr ⟨i, hu⟩, Relation.ReflTransGen.refl⟩
+      · change none = p at hsrc
+        change none = q at hdst
+        subst p
+        subst q
+        change natToInt v = natToInt u + Fin.append a (0 : ZVec e) at he
+        intro z hz
+        rw [hz] at he
+        obtain ⟨w, hw, hwe⟩ := (joinSlice_clean_effect u z a).1 he
+        obtain ⟨y, hy, hp⟩ := hu w hw
+        have hstep : VAS.Step unary w z := ⟨a, ha, hwe⟩
+        exact ⟨y, hy, Relation.ReflTransGen.tail hp hstep⟩
+    have follow (s t : Option (I × Q) × NVec (d + e)) (h : J.CanReach s t) :
+        Inv s → Inv t := by
+      change Relation.ReflTransGen J.Step s t at h
+      induction h with
+      | refl => exact id
+      | tail _ hstep ih => exact fun hs => preserve _ _ (ih hs) hstep
+    change clean x ∈ J.ReachSet at hx
+    obtain ⟨s, hs, hp⟩ := hx
+    have hend : Inv (clean x) := follow s (clean x) hp (initial s hs)
+    exact hend x rfl
+  · rintro ⟨y, hy, hp⟩
+    have hstart : clean y ∈ J.ReachSet := by
+      rcases hy with hseed | ⟨i, hi⟩
+      · refine ⟨clean y, ?_, Relation.ReflTransGen.refl⟩
+        exact (joinSlice_mem_init V out seeds unary _).2
+          (Or.inr ⟨y, hseed, rfl⟩)
+      · exact joinSlice_component_exit V out seeds unary i
+          (Fin.append y (0 : NVec e)) hi
+    have liftStep (u v : NVec d) (h : VAS.Step unary u v) :
+        J.Step (clean u) (clean v) := by
+      obtain ⟨a, ha, he⟩ := h
+      refine ⟨⟨none, Fin.append a (0 : ZVec e), none⟩, ?_, rfl, rfl, ?_⟩
+      · exact (joinSlice_mem_edge V out seeds unary _).2
+          (Or.inr (Or.inr ⟨a, ha, rfl⟩))
+      · exact (joinSlice_clean_effect (Fin.append u (0 : NVec e)) v a).2
+          ⟨u, rfl, he⟩
+    have hsuffix : J.CanReach (clean y) (clean x) :=
+      Relation.ReflTransGen.lift (r := VAS.Step unary) (p := J.Step)
+        clean liftStep y x hp
+    obtain ⟨s, hs, hsy⟩ := hstart
+    exact ⟨s, hs, Relation.ReflTransGen.trans hsy hsuffix⟩
 
 end VASS
 
