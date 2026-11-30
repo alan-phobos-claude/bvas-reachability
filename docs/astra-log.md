@@ -44,3 +44,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-30 | high | M4.6 VASS proofs, batch v4 (`m46-sec-v4`, 2 proofs + 3 helpers: `encode_step_from_state/edge`): 4 errors (`if_pos rfl` left `if True`), then 0 (46424128088) | ~43,785 |
 | 2026-11-30 | high | M4.6 VASS proofs, batch v5 (`m46-sec-v5`, 2 proofs + 5 helpers: `encode_path_iff`, `encode_exact_slice`; VASS.lean now sorry-free). **0 errors on the first CI run** (46425550466) | ~43,514 |
 | 2026-11-30 | high | M4.6 BoundedDepth proofs, batch b2 (`m46-sec-b2`, `succNet_slice`; the section half is now sorry-free and `bvas_reach_isVASSection` axiom-clean). **0 errors on the first CI run** (46425556132) | ~39,626 |
+| 2026-11-30 | high | M4.6 Circulation proofs, batches c1 and c2 (`m46-vas-c1/c2`, 4 proofs + 8 helpers, +357 lines: `cycle_counts`, `total_cycle_at_scale`, `triple_mem_region`, `euler_circuit`): 1 error (`if_pos rfl` under `simp only`), then 0 (46431324895) | ~126,550 |
