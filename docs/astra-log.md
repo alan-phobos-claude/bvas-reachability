@@ -40,3 +40,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-30 | high | M4.6 Extend proofs, batches e1 and e2 (`m46-sec-e1/e2`, 6 proofs, +101 lines; Extend.lean now sorry-free, `reach_extend_eq` closed via `IsInductive` both ways). **0 errors on the first CI run** (46375510702) | ~107,953 |
 | 2026-11-30 | high | M4.6 BoundedDepth proofs, batch b1 (`m46-sec-b1`, 2 proofs, +121 lines: `base_slice`, `depthReach_succ_iff`). **0 errors on the first CI run** (46378043996) | ~53,084 |
 | 2026-11-30 | high | M4.6 VASS proofs, batches v1 and v2 (`m46-sec-v1/v2`, 3 proofs: `binaryDelta_pair_iff`, `binaryDelta_transfer_iff`, `binaryDelta_slice_iff`): 3 errors (v2), then 0 | ~131,853 |
+| 2026-11-30 | high | M4.6 VASS proofs, batch v3 (`m46-sec-v3`, 1 proof + 5 helpers, +189 lines: `joinAtOutput_slice_iff`): 1 error, then 0 (46420851759) | ~51,844 |
