@@ -446,10 +446,95 @@ structure Reserve (g : ProductionTriple A) where
   leave : Executes A (g.capacity + stock)
     (exitPath.map Arc.act) (g.capacity + scale • g.output)
 
+private theorem reserve_join_traces (I : Finset (Fin d))
+    {x y z : NVec d} {l m : List (Mark d)} (hl : Trace A x l y) :
+    Trace A y m z →
+      Trace A x (l ++ m) z ∧
+        projectedArcs I x (l ++ m) =
+          projectedArcs I x l ++ projectedArcs I y m := by
+  induction hl with
+  | nil x =>
+      intro hm
+      exact ⟨hm, rfl⟩
+  | cons ha hxy ht ih =>
+      intro hm
+      obtain ⟨htm, hsplit⟩ := ih hm
+      refine ⟨Trace.cons ha hxy htm, ?_⟩
+      simp only [List.cons_append, projectedArcs, hsplit]
+
+private theorem reserve_project_leg (G : ProductionGraph d) (I : Finset (Fin d))
+    {x y : NVec d} {l : List (Mark d)} (hl : Trace A x l y) :
+    (∀ e ∈ projectedArcs I x l, e ∈ G.edges) →
+    projectState I y ∈ G.vertices →
+      Walk G (projectState I x) (projectedArcs I x l) (projectState I y) ∧
+        (projectedArcs I x l).map Arc.act = l.map Prod.fst := by
+  induction hl with
+  | nil x =>
+      intro _ hx
+      exact ⟨Walk.nil hx, rfl⟩
+  | @cons x y z a rest ha hxy ht ih =>
+      intro he hz
+      let e₀ : Arc d := ⟨projectState I x, a, projectState I y⟩
+      change (∀ e ∈ e₀ :: projectedArcs I y rest, e ∈ G.edges) at he
+      obtain ⟨hw, hword⟩ :=
+        ih (fun e hem => he e (List.mem_cons_of_mem e₀ hem)) hz
+      refine ⟨Walk.cons (e := e₀) (he e₀ List.mem_cons_self) hw, ?_⟩
+      change a :: (projectedArcs I y rest).map Arc.act = a :: rest.map Prod.fst
+      rw [hword]
+
 /-- Leroux 2012 Lemma 5.15, plan §4. Split a simultaneous intraproduction
 at the stock configuration and project each leg separately. -/
 theorem reserve_exists (g : ProductionTriple A) : Nonempty (Reserve g) := by
-  sorry
+  classical
+  obtain ⟨h, hh, hzero⟩ := g.simultaneous_growth
+  change ∃ n : ℕ,
+    CanReach A (g.capacity + n • g.input) (g.capacity + h) ∧
+    CanReach A (g.capacity + h) (g.capacity + n • g.output) at hh
+  obtain ⟨n, hin, hout⟩ := hh
+  let x := g.capacity + n • g.input
+  let y := g.capacity + h
+  let z := g.capacity + n • g.output
+  obtain ⟨_, l, _, hl⟩ := (canReach_iff_executes (A := A) x y).mp hin
+  obtain ⟨_, m, _, hm⟩ := (canReach_iff_executes (A := A) y z).mp hout
+  obtain ⟨hlm, hsplit⟩ := reserve_join_traces g.bounded hl hm
+  let r : Run A := ⟨x, z, l ++ m, hlm⟩
+  have hr : r ∈ g.runs := ⟨n, rfl, rfl⟩
+  have hx : projectState g.bounded x = g.special :=
+    (g.projected_endpoints (r := r) hr).1
+  have hz : projectState g.bounded z = g.special :=
+    (g.projected_endpoints (r := r) hr).2
+  have hy : projectState g.bounded y = g.special := by
+    funext i
+    by_cases hi : i ∈ g.bounded
+    · simp only [y, ProductionTriple.special, projectState, if_pos hi,
+        Pi.add_apply, (hzero i).2 hi, add_zero]
+    · simp only [ProductionTriple.special, projectState, if_neg hi]
+  let p := projectedArcs g.bounded x l
+  let s := projectedArcs g.bounded y m
+  have hedges (e : Arc d) (he : e ∈ p ++ s) : e ∈ g.graph.edges := by
+    change e ∈ g.graph_finite.2.toFinset
+    apply (Set.Finite.mem_toFinset g.graph_finite.2).2
+    refine ⟨r, hr, ?_⟩
+    change e ∈ projectedArcs g.bounded x (l ++ m)
+    rw [hsplit]
+    exact he
+  obtain ⟨hp, hpword⟩ := reserve_project_leg g.graph g.bounded hl
+    (fun e he => hedges e (List.mem_append.mpr (Or.inl he)))
+    (by rw [hy]; exact g.graph_incidence.1)
+  obtain ⟨hs, hsword⟩ := reserve_project_leg g.graph g.bounded hm
+    (fun e he => hedges e (List.mem_append.mpr (Or.inr he)))
+    (by rw [hz]; exact g.graph_incidence.1)
+  exact ⟨{
+    scale := n
+    stock := h
+    exactZeros := hzero
+    entry := p
+    exitPath := s
+    entryWalk := by simpa only [hx, hy] using hp
+    exitWalk := by simpa only [hy, hz] using hs
+    enter := ⟨l, hpword.symm, hl⟩
+    leave := ⟨m, hsword.symm, hm⟩
+  }⟩
 
 /-- Leroux 2012 Lemma 5.15, plan §4. One positive multiplier clears a
 finite rational family and dominates prescribed integer costs on its support. -/
@@ -457,7 +542,48 @@ theorem scale_above {ι : Type*} [Fintype ι] (q : ι → ℚ) (cost : ι → �
     (hn : ∀ i, 0 ≤ q i) (hz : ∀ i, q i = 0 → cost i = 0) :
     ∃ (N : ℕ) (k : ι → ℕ), 0 < N ∧
       ∀ i, (N : ℚ) * q i = (k i : ℚ) ∧ cost i ≤ k i := by
-  sorry
+  classical
+  let b : ι → ℕ := fun i => (cost i + 1) * (q i).den
+  let N : ℕ := Finset.univ.lcm b
+  have hb (i : ι) : 0 < b i :=
+    Nat.mul_pos (Nat.succ_pos (cost i)) (q i).den_pos
+  -- CHECK: Finset.lcm_ne_zero_iff through the transitive GCDMonoid import.
+  have hN : N ≠ 0 :=
+    (Finset.lcm_ne_zero_iff (s := Finset.univ) (f := b)).2
+      (fun i _ => ne_of_gt (hb i))
+  have hlocal (i : ι) :
+      ∃ k : ℕ, (N : ℚ) * q i = (k : ℚ) ∧ cost i ≤ k := by
+    by_cases hq : q i = 0
+    · exact ⟨0, by simp [hq], by simp [hz i hq]⟩
+    have hdvd : b i ∣ N := Finset.dvd_lcm (f := b) (Finset.mem_univ i)
+    obtain ⟨t, ht⟩ := hdvd
+    have htpos : 0 < t := by
+      apply Nat.pos_of_ne_zero
+      intro ht0
+      apply hN
+      simpa only [ht0, Nat.mul_zero] using ht
+    let m := (q i).num.toNat
+    have hmZ : (m : ℤ) = (q i).num :=
+      Int.toNat_of_nonneg (Rat.num_nonneg.mpr (hn i))
+    have hmQ : (m : ℚ) = ((q i).num : ℚ) := by
+      simpa only [Int.cast_natCast] using congrArg (fun z : ℤ => (z : ℚ)) hmZ
+    have hne : (q i).num ≠ 0 := fun he => hq (Rat.num_eq_zero.mp he)
+    have hmpos : 0 < m := by omega
+    refine ⟨(cost i + 1) * (t * m), ?_, ?_⟩
+    · calc
+        (N : ℚ) * q i =
+            ((cost i + 1 : ℕ) : ℚ) * ((t : ℚ) * (((q i).den : ℚ) * q i)) := by
+              rw [ht]
+              simp only [b, Nat.cast_mul]
+              ring
+        _ = _ := by simp only [Nat.cast_mul, Rat.den_mul_eq_num, hmQ]
+    · have htm : 1 ≤ t * m := Nat.mul_pos htpos hmpos
+      calc
+        cost i ≤ cost i + 1 := by omega
+        _ = (cost i + 1) * 1 := by simp
+        _ ≤ (cost i + 1) * (t * m) := Nat.mul_le_mul_left _ htm
+  exact ⟨N, fun i => Classical.choose (hlocal i), Nat.pos_of_ne_zero hN,
+    fun i => Classical.choose_spec (hlocal i)⟩
 
 /-- Leroux 2012 Lemma 5.15, plan §4. Clear endpoints and flow together.
 After paying for both access legs, the residual integral circulation is
