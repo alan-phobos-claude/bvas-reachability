@@ -992,6 +992,65 @@ noncomputable def encode (V : VASS Q n) : VAS (n + V.controlCount) :=
         Fin.append a.effect
           (natToInt (V.atState a.dst) - natToInt (V.atEdge i))) }
 
+private theorem encV4_action_cases (V : VASS Q n)
+    (v z : NVec (n + V.controlCount)) :
+    VAS.Step V.encode.actions v z ↔
+      (∃ i : Fin V.edges.length, natToInt z = natToInt v +
+        Fin.append (0 : ZVec n)
+          (natToInt (V.atEdge i) - natToInt (V.atState (V.edges.get i).src))) ∨
+      (∃ i : Fin V.edges.length, natToInt z = natToInt v +
+        Fin.append (V.edges.get i).effect
+          (natToInt (V.atState (V.edges.get i).dst) - natToInt (V.atEdge i))) := by
+  simp only [VAS.Step, encode, List.mem_append, List.mem_ofFn]
+  constructor
+  · rintro ⟨a, ha, h⟩
+    rcases ha with ⟨i, rfl⟩ | ⟨i, rfl⟩
+    · exact Or.inl ⟨i, h⟩
+    · exact Or.inr ⟨i, h⟩
+  · rintro (⟨i, h⟩ | ⟨i, h⟩)
+    · exact ⟨_, Or.inl ⟨i, rfl⟩, h⟩
+    · exact ⟨_, Or.inr ⟨i, rfl⟩, h⟩
+
+private theorem encV4_missing_token {m : ℕ} {x : NVec n} {c s t : NVec m}
+    {a : ZVec n} {z : NVec (n + m)}
+    (h : natToInt z = natToInt (Fin.append x c) +
+      Fin.append a (natToInt t - natToInt s))
+    (k : Fin m) (hc : c k = 0) (ht : t k = 0) (hs : s k = 1) : False := by
+  have hk := congrFun h (Fin.natAdd n k)
+  simp only [Pi.add_apply, Pi.sub_apply, natToInt_apply, Fin.append_right,
+    hc, ht, hs, Nat.cast_zero, Nat.cast_one] at hk
+  omega
+
+private theorem encV4_move_token {m : ℕ} {x : NVec n} {s t : NVec m}
+    {a : ZVec n} {z : NVec (n + m)} :
+    natToInt z = natToInt (Fin.append x s) +
+      Fin.append a (natToInt t - natToInt s) ↔
+    ∃ y : NVec n, natToInt y = natToInt x + a ∧ z = Fin.append y t := by
+  constructor
+  · intro h
+    let y : NVec n := fun j => z (Fin.castAdd m j)
+    refine ⟨y, ?_, ?_⟩
+    · funext j
+      simpa only [y, Pi.add_apply, natToInt_apply, Fin.append_left] using
+        congrFun h (Fin.castAdd m j)
+    · funext k
+      induction k using Fin.addCases with
+      | left j =>
+          simp only [Fin.append_left, y]
+      | right j =>
+          have hj := congrFun h (Fin.natAdd n j)
+          simp only [Pi.add_apply, Pi.sub_apply, natToInt_apply, Fin.append_right] at hj
+          rw [Fin.append_right]
+          omega
+  · rintro ⟨y, hy, rfl⟩
+    funext k
+    induction k using Fin.addCases with
+    | left j =>
+        simpa only [Pi.add_apply, natToInt_apply, Fin.append_left] using congrFun hy j
+    | right j =>
+        simp only [Pi.add_apply, Pi.sub_apply, natToInt_apply, Fin.append_right]
+        omega
+
 /-- arXiv:2609.15869, Lemma 5.1, finite-control encoding in plan §4.
 From a state marking one action can only reserve an outgoing occurrence. -/
 theorem encode_step_from_state (V : VASS Q n) (q : Q) (x : NVec n)
@@ -999,7 +1058,30 @@ theorem encode_step_from_state (V : VASS Q n) (q : Q) (x : NVec n)
     VAS.Step V.encode.actions (Fin.append x (V.atState q)) z ↔
       ∃ i : Fin V.edges.length, (V.edges.get i).src = q ∧
         z = Fin.append x (V.atEdge i) := by
-  sorry
+  classical
+  rw [encV4_action_cases]
+  constructor
+  · rintro (⟨i, h⟩ | ⟨i, h⟩)
+    · have hq : (V.edges.get i).src = q := by
+        by_contra hne
+        let f : Q ≃ Fin V.stateCount := @Fintype.equivFin Q V.states
+        have hf : f (V.edges.get i).src ≠ f q := fun he => hne (f.injective he)
+        apply encV4_missing_token h (Fin.castAdd V.edges.length (f (V.edges.get i).src))
+        · rw [atState, Fin.append_left]
+          exact if_neg hf
+        · simp only [atEdge, Fin.append_left, Pi.zero_apply]
+        · simp only [atState, Fin.append_left, f, hot, if_pos rfl]
+      rw [hq] at h
+      obtain ⟨y, hy, hz⟩ := encV4_move_token.mp h
+      have hyx : y = x := natToInt_injective (by simpa only [add_zero] using hy)
+      exact ⟨i, hq, by simpa only [hyx] using hz⟩
+    · exfalso
+      apply encV4_missing_token h (Fin.natAdd V.stateCount i) <;>
+        simp only [atState, atEdge, Fin.append_right, Pi.zero_apply, hot, if_pos rfl]
+  · rintro ⟨i, hq, rfl⟩
+    refine Or.inl ⟨i, ?_⟩
+    rw [hq]
+    exact encV4_move_token.mpr ⟨x, (add_zero _).symm, rfl⟩
 
 /-- arXiv:2609.15869, Lemma 5.1, finite-control encoding in plan §4.
 Only the reserved occurrence can finish. A disabled effect leaves a dead end. -/
@@ -1008,7 +1090,23 @@ theorem encode_step_from_edge (V : VASS Q n) (i : Fin V.edges.length)
     VAS.Step V.encode.actions (Fin.append x (V.atEdge i)) z ↔
       ∃ y : NVec n, natToInt y = natToInt x + (V.edges.get i).effect ∧
         z = Fin.append y (V.atState (V.edges.get i).dst) := by
-  sorry
+  rw [encV4_action_cases]
+  constructor
+  · rintro (⟨j, h⟩ | ⟨j, h⟩)
+    · exfalso
+      apply encV4_missing_token h
+        (Fin.castAdd V.edges.length ((@Fintype.equivFin Q V.states) (V.edges.get j).src)) <;>
+        simp only [atEdge, atState, Fin.append_left, Pi.zero_apply, hot, if_pos rfl]
+    · have hji : j = i := by
+        by_contra hne
+        apply encV4_missing_token h (Fin.natAdd V.stateCount j)
+        · simp only [atEdge, Fin.append_right, hot, if_neg hne]
+        · simp only [atState, Fin.append_right, Pi.zero_apply]
+        · simp only [atEdge, Fin.append_right, hot, if_pos rfl]
+      subst j
+      exact encV4_move_token.mp h
+  · rintro ⟨y, hy, hz⟩
+    exact Or.inr ⟨i, encV4_move_token.mpr ⟨y, hy, hz⟩⟩
 
 /-- arXiv:2609.15869, Lemma 5.1, finite-control encoding in plan §4.
 Paths between state markings are exactly complete simulated VASS paths. -/
