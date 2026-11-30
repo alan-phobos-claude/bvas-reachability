@@ -915,10 +915,12 @@ theorem joinAtOutput_slice_iff {I : Type} [Fintype I] [Fintype Q]
         subst p
         subst q
         change natToInt v = natToInt u + Fin.append a (0 : ZVec e) at he
+        have hu' : ∀ z : NVec d, u = Fin.append z (0 : NVec e) → Good z := hu
         intro z hz
-        rw [hz] at he
+        have hz' : v = Fin.append z (0 : NVec e) := hz
+        rw [hz'] at he
         obtain ⟨w, hw, hwe⟩ := (joinSlice_clean_effect u z a).1 he
-        obtain ⟨y, hy, hp⟩ := hu w hw
+        obtain ⟨y, hy, hp⟩ := hu' w hw
         have hstep : VAS.Step unary w z := ⟨a, ha, hwe⟩
         exact ⟨y, hy, Relation.ReflTransGen.tail hp hstep⟩
     have follow (s t : Option (I × Q) × NVec (d + e)) (h : J.CanReach s t) :
