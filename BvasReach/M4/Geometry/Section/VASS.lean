@@ -1070,14 +1070,14 @@ theorem encode_step_from_state (V : VASS Q n) (q : Q) (x : NVec n)
         · rw [atState, Fin.append_left]
           exact if_neg hf
         · simp only [atEdge, Fin.append_left, Pi.zero_apply]
-        · simp only [atState, Fin.append_left, f, hot, if_pos rfl]
+        · simp only [atState, Fin.append_left, f, hot, ↓reduceIte]
       rw [hq] at h
       obtain ⟨y, hy, hz⟩ := encV4_move_token.mp h
       have hyx : y = x := natToInt_injective (by simpa only [add_zero] using hy)
       exact ⟨i, hq, by simpa only [hyx] using hz⟩
     · exfalso
       apply encV4_missing_token h (Fin.natAdd V.stateCount i) <;>
-        simp only [atState, atEdge, Fin.append_right, Pi.zero_apply, hot, if_pos rfl]
+        simp only [atState, atEdge, Fin.append_right, Pi.zero_apply, hot, ↓reduceIte]
   · rintro ⟨i, hq, rfl⟩
     refine Or.inl ⟨i, ?_⟩
     rw [hq]
@@ -1096,13 +1096,13 @@ theorem encode_step_from_edge (V : VASS Q n) (i : Fin V.edges.length)
     · exfalso
       apply encV4_missing_token h
         (Fin.castAdd V.edges.length ((@Fintype.equivFin Q V.states) (V.edges.get j).src)) <;>
-        simp only [atEdge, atState, Fin.append_left, Pi.zero_apply, hot, if_pos rfl]
+        simp only [atEdge, atState, Fin.append_left, Pi.zero_apply, hot, ↓reduceIte]
     · have hji : j = i := by
         by_contra hne
         apply encV4_missing_token h (Fin.natAdd V.stateCount j)
         · simp only [atEdge, Fin.append_right, hot, if_neg hne]
         · simp only [atState, Fin.append_right, Pi.zero_apply]
-        · simp only [atEdge, Fin.append_right, hot, if_pos rfl]
+        · simp only [atEdge, Fin.append_right, hot, ↓reduceIte]
       subst j
       exact encV4_move_token.mp h
   · rintro ⟨y, hy, hz⟩
