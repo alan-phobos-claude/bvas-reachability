@@ -75,7 +75,7 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `{a} + ↑P` vs `a +ᵥ ↑P` (from `isLinearSet_iff_exists_fg_eq_vadd`): `simpa [Set.singleton_add]` fails | `rw [hs, Set.singleton_add]; ext x; simp only [Set.mem_vadd_set, Set.mem_image, vadd_eq_add, SetLike.mem_coe]`. |
 | `⟨i, p⟩.snd` left unreduced after `obtain` from a sigma-typed lemma, so `ac_rfl` fails | `dsimp only at h` right after the `obtain`. Same for functions defined by matching on `.inr ⟨i, p⟩`: `simp only [f]` first. |
 | `Unknown identifier coneSpan_range_fg` / `mem_coneSpan_range_iff` / `coneOf_le_of_mem` | They live in `namespace MinkowskiWeylAux`: write `MinkowskiWeylAux.coneOf_le_of_mem` etc. Put this in briefs. |
-| `simpa only [..., if_pos rfl]` leaves `if True then a else t` | Add `↓reduceIte` to the simp set. |
+| `simpa only [..., if_pos rfl]` (or `simp only`) leaves `if True then a else t` | Use `↓reduceIte` instead of `if_pos rfl` (Astra keeps writing `if_pos rfl`; 4 errors in v4). Put this in briefs. |
 | `simp only [helperDef, ...]` on an iff leaves `(fun j => if j = i then 1 else 0)` vs `helperDef i` (`One.one` vs literal `1`) | Finish with `exact Iff.rfl`. |
 | `subst x` with both `heq : a = x` and `hax : e = x` in context substitutes the wrong one | `rw [← heq]` instead. |
 | `whnf` timeout on `exact lemma` whose goal is an `AddSubmonoid` `≤` from `iSup_le` (lattice-instance unfolding) | Go through membership: `intro z hz; exact lemma hz`; for `≤ ⨆` use `AddSubmonoid.mem_iSup_of_mem (S := f) i hz`. |

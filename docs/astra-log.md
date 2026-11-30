@@ -41,3 +41,6 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-11-30 | high | M4.6 BoundedDepth proofs, batch b1 (`m46-sec-b1`, 2 proofs, +121 lines: `base_slice`, `depthReach_succ_iff`). **0 errors on the first CI run** (46378043996) | ~53,084 |
 | 2026-11-30 | high | M4.6 VASS proofs, batches v1 and v2 (`m46-sec-v1/v2`, 3 proofs: `binaryDelta_pair_iff`, `binaryDelta_transfer_iff`, `binaryDelta_slice_iff`): 3 errors (v2), then 0 | ~131,853 |
 | 2026-11-30 | high | M4.6 VASS proofs, batch v3 (`m46-sec-v3`, 1 proof + 5 helpers, +189 lines: `joinAtOutput_slice_iff`): 1 error, then 0 (46420851759) | ~51,844 |
+| 2026-11-30 | high | M4.6 VASS proofs, batch v4 (`m46-sec-v4`, 2 proofs + 3 helpers: `encode_step_from_state/edge`): 4 errors (`if_pos rfl` left `if True`), then 0 (46424128088) | ~43,785 |
+| 2026-11-30 | high | M4.6 VASS proofs, batch v5 (`m46-sec-v5`, 2 proofs + 5 helpers: `encode_path_iff`, `encode_exact_slice`; VASS.lean now sorry-free). **0 errors on the first CI run** (46425550466) | ~43,514 |
+| 2026-11-30 | high | M4.6 BoundedDepth proofs, batch b2 (`m46-sec-b2`, `succNet_slice`; the section half is now sorry-free and `bvas_reach_isVASSection` axiom-clean). **0 errors on the first CI run** (46425556132) | ~39,626 |
