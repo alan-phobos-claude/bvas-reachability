@@ -1108,12 +1108,102 @@ theorem encode_step_from_edge (V : VASS Q n) (i : Fin V.edges.length)
   · rintro ⟨y, hy, hz⟩
     exact Or.inr ⟨i, encV4_move_token.mpr ⟨y, hy, hz⟩⟩
 
+private theorem v5_append_parts {m k : ℕ} {x y : NVec m} {u v : NVec k}
+    (h : Fin.append x u = Fin.append y v) : x = y ∧ u = v := by
+  constructor
+  · funext j
+    simpa only [Fin.append_left] using congrFun h (Fin.castAdd k j)
+  · funext j
+    simpa only [Fin.append_right] using congrFun h (Fin.natAdd m j)
+
+private theorem v5_hot_index_eq {m : ℕ} {i j : Fin m}
+    (h : hot i = hot j) : i = j := by
+  by_contra hij
+  have hc := congrFun h i
+  simp [hot, hij] at hc
+
+private theorem v5_decode_endpoint (V : VASS Q n) (p : Q) (x : NVec n)
+    {z : NVec (n + V.controlCount)}
+    (h : Relation.ReflTransGen (VAS.Step V.encode.actions)
+      (Fin.append x (V.atState p)) z) :
+    (∃ (q : Q) (y : NVec n), z = Fin.append y (V.atState q) ∧
+      V.CanReach (p, x) (q, y)) ∨
+    (∃ (i : Fin V.edges.length) (y : NVec n), z = Fin.append y (V.atEdge i) ∧
+      V.CanReach (p, x) ((V.edges.get i).src, y)) := by
+  induction h with
+  | refl =>
+    exact Or.inl ⟨p, x, rfl, Relation.ReflTransGen.refl⟩
+  | tail _ hs ih =>
+    rcases ih with ⟨q, y, hz, hr⟩ | ⟨i, y, hz, hr⟩
+    · rw [hz] at hs
+      obtain ⟨i, hsrc, hnext⟩ := (V.encode_step_from_state q y _).mp hs
+      exact Or.inr ⟨i, y, hnext, by simpa only [hsrc] using hr⟩
+    · rw [hz] at hs
+      obtain ⟨w, hw, hnext⟩ := (V.encode_step_from_edge i y _).mp hs
+      have hstep : V.Step ((V.edges.get i).src, y) ((V.edges.get i).dst, w) :=
+        ⟨V.edges.get i, List.get_mem V.edges i, rfl, rfl, hw⟩
+      exact Or.inl ⟨(V.edges.get i).dst, w, hnext,
+        Relation.ReflTransGen.tail hr hstep⟩
+
+private theorem v5_lift_path (V : VASS Q n) {s t : Q × NVec n}
+    (h : Relation.ReflTransGen V.Step s t) :
+    VAS.CanReach V.encode.actions (Fin.append s.2 (V.atState s.1))
+      (Fin.append t.2 (V.atState t.1)) := by
+  induction h with
+  | refl => exact Relation.ReflTransGen.refl
+  | @tail u v _ hs ih =>
+    obtain ⟨a, ha, hsrc, hdst, heffect⟩ := hs
+    obtain ⟨i, hi⟩ := List.mem_iff_get.mp ha
+    have hreserve : VAS.Step V.encode.actions (Fin.append u.2 (V.atState u.1))
+        (Fin.append u.2 (V.atEdge i)) := by
+      apply (V.encode_step_from_state u.1 u.2 _).mpr
+      exact ⟨i, by simpa only [hi] using hsrc, rfl⟩
+    have hfinish : VAS.Step V.encode.actions (Fin.append u.2 (V.atEdge i))
+        (Fin.append v.2 (V.atState v.1)) := by
+      apply (V.encode_step_from_edge i u.2 _).mpr
+      exact ⟨v.2, by simpa only [hi] using heffect, by rw [hi, hdst]⟩
+    exact Relation.ReflTransGen.tail (Relation.ReflTransGen.tail ih hreserve) hfinish
+
 /-- arXiv:2609.15869, Lemma 5.1, finite-control encoding in plan §4.
 Paths between state markings are exactly complete simulated VASS paths. -/
 theorem encode_path_iff (V : VASS Q n) (p q : Q) (x y : NVec n) :
     VAS.CanReach V.encode.actions (Fin.append x (V.atState p))
       (Fin.append y (V.atState q)) ↔ V.CanReach (p, x) (q, y) := by
-  sorry
+  constructor
+  · intro h
+    rcases v5_decode_endpoint V p x h with ⟨r, u, hz, hr⟩ | ⟨i, u, hz, _⟩
+    · obtain ⟨hy, hc⟩ := v5_append_parts hz
+      unfold atState at hc
+      have hh := (v5_append_parts hc).1
+      have hq : q = r :=
+        (@Fintype.equivFin Q V.states).injective (v5_hot_index_eq hh)
+      simpa only [hy, hq] using hr
+    · have hc := (v5_append_parts hz).2
+      unfold atState atEdge at hc
+      have hh := (v5_append_parts hc).1
+      have hb := congrFun hh ((@Fintype.equivFin Q V.states) q)
+      simp [hot] at hb
+  · intro h
+    exact v5_lift_path V (s := (p, x)) (t := (q, y)) h
+
+private theorem v5_encoded_reach (V : VASS Q n) (q : Q) (y : NVec n) :
+    (q, y) ∈ V.ReachSet ↔ Fin.append y (V.atState q) ∈ V.encode.ReachSet := by
+  constructor
+  · rintro ⟨s, hs, hr⟩
+    refine ⟨Fin.append s.2 (V.atState s.1), ?_, ?_⟩
+    · change Fin.append s.2 (V.atState s.1) ∈
+        V.init.map (fun t => Fin.append t.2 (V.atState t.1))
+      exact List.mem_map.mpr ⟨s, hs, rfl⟩
+    · exact (V.encode_path_iff s.1 q s.2 y).mpr hr
+  · rintro ⟨z, hz, hr⟩
+    change z ∈ V.init.map (fun t => Fin.append t.2 (V.atState t.1)) at hz
+    obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hz
+    exact ⟨s, hs, (V.encode_path_iff s.1 q s.2 y).mp hr⟩
+
+private theorem v5_cast_reach {a b : ℕ} (h : a = b) (U : VAS a) (z : NVec b) :
+    (z ∘ Fin.cast h) ∈ U.ReachSet ↔ z ∈ (h ▸ U : VAS b).ReachSet := by
+  subst b
+  exact Iff.rfl
 
 /-- arXiv:2609.15869, Lemma 5.1, finite-control encoding in plan §4.
 Reassociation moves the child auxiliary zeroes and the final state marking
@@ -1122,7 +1212,13 @@ theorem encode_exact_slice {d e : ℕ} (V : VASS Q (d + e)) (out : Q) :
     ∃ W : VAS (d + (e + V.controlCount)), ∀ x : NVec d,
       x ∈ V.slice out ↔
         Fin.append x (Fin.append (0 : NVec e) (V.atState out)) ∈ W.ReachSet := by
-  sorry
+  let hdim : (d + e) + V.controlCount = d + (e + V.controlCount) :=
+    Nat.add_assoc d e V.controlCount
+  refine ⟨(hdim ▸ V.encode : VAS (d + (e + V.controlCount))), ?_⟩
+  intro x
+  refine (v5_encoded_reach V out (Fin.append x (0 : NVec e))).trans ?_
+  rw [Fin.append_assoc]
+  exact v5_cast_reach hdim V.encode _
 
 end VASS
 
