@@ -87,6 +87,9 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `simp only [support, Finset.mem_filter, ht, hs]` proves one side of a `Finset.filter` iff but leaves `σ ∈ {x ∈ S \| …}` on the other (rewriting `ht` under the filter first) | Two calls: `simp only [support, Finset.mem_filter]`, then `simp only [SameTargetSize, ht, hs]`. |
 | `Subsingleton (Slot ⟨⟨w, .unary …⟩, hp⟩)` not found (the `Fin` length is not reduced) | `have : i.val < 1 := i.isLt`, same for `j`, then `Fin.ext (by omega)`. |
 | `cases p with \| leaf c => … c …` says "Unknown identifier `c`" when the constructor's argument is the type index (`leaf (c) : Derivation b c`), because it unifies with the existing variable | Write `\| leaf _ =>` and use `_` (or the outer name) for the index. |
+| `simpa … using h.trans h'` fails with a type mismatch between `Relation.ReflTransGen V.Step a b` and `V.CanReach a b` (same arguments; simpa won't unfold the `def`) | `simp only [VASS.CanReach] at h ⊢` first, then `simpa`. |
+| `rintro ⟨rfl, …⟩` on `a' = a` eliminates `a` (the right-hand variable), so a later `… a c` says "Unknown identifier" | Pass `_` for the substituted variables. |
+| `simp only [v2Bump, if_pos rfl]` leaves `if True then 1 else 0`, and omega can't see through it | Prove `have h1 : v2Bump i i = 1 := by simp [v2Bump]` and rewrite with `h1`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering
