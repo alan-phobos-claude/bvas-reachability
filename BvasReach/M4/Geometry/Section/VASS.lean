@@ -527,7 +527,8 @@ private theorem v2_bump_induction (P : NVec d → Prop) (h0 : P 0)
         funext j
         by_cases hj : j = i
         · subst j
-          simp only [b, Pi.add_apply, Pi.sub_apply, v2Bump, if_pos rfl]
+          have h1 : v2Bump i i = 1 := by simp [v2Bump]
+          simp only [b, Pi.add_apply, Pi.sub_apply, h1]
           omega
         · simp only [b, Pi.add_apply, Pi.sub_apply, v2Bump, if_neg hj,
             Nat.sub_zero, Nat.add_zero]
@@ -559,8 +560,9 @@ private theorem v2_withdraw (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
     intro b k b' k' h₁ h₂ g l₀ t₀
     have firstRun := h₁ g (l₀ + b') (t₀ + k')
     have secondRun := h₂ (g + b + k) l₀ t₀
-    simpa only [add_assoc, add_left_comm, add_comm] using
-      Relation.ReflTransGen.trans firstRun secondRun
+    have hrun := Relation.ReflTransGen.trans firstRun secondRun
+    simp only [VASS.CanReach] at hrun ⊢
+    simpa only [add_assoc, add_left_comm, add_comm] using hrun
   have one : ∀ (b k : NVec d),
       v2Loop Q e b k ∈ (binaryDelta V out r).edges → P b k := by
     intro b k hm g l₀ t₀
@@ -603,7 +605,7 @@ theorem binaryDelta_transfer_iff (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
     exact (v2_path_balance V out r x l t a c h).2 rfl y l' t' a' c' rfl
   · rintro ⟨rfl, rfl, u, v, hl, ht, hy⟩
     rw [hl, ht, hy]
-    exact v2_withdraw V out r x l' t' u v a c
+    exact v2_withdraw V out r x l' t' u v _ _
 
 private theorem v2_initial_pair (V : VASS Q (d + e)) (out : Q) (r : ZVec d)
     {s : DeltaState Q × NVec (d + CopySpace d e)}
