@@ -188,7 +188,30 @@ theorem succNet_slice {e : ℕ} {Q : Type}
     (hV : DepthReach b k = V.slice out) :
     DepthReach b (k + 1) =
       (succNet b V out).slice (d := d) (e := VASS.CopySpace d e) none := by
-  sorry
+  classical
+  letI : Fintype Q := V.states
+  let component (i : Fin b.binaryRules.length) :=
+    VASS.binaryDelta V out (b.binaryRules.get i)
+  have hseed (y : NVec d) :
+      SucSeed b k y ↔
+        y ∈ seeds b ∨ ∃ i, y ∈ (component i).slice
+          (d := d) (e := VASS.CopySpace d e) (VASS.deltaOut Q) := by
+    unfold SucSeed
+    rw [hV]
+    apply or_congr
+    · simp [seeds]
+    · simp only [component, VASS.binaryDelta_slice_iff]
+      constructor
+      · rintro ⟨r, hr, hchildren⟩
+        obtain ⟨i, hi⟩ := List.get_of_mem hr
+        exact ⟨i, by simpa only [hi] using hchildren⟩
+      · rintro ⟨i, hchildren⟩
+        exact ⟨b.binaryRules.get i, List.get_mem b.binaryRules i, hchildren⟩
+  apply Set.ext
+  intro x
+  simp only [depthReach_succ_iff b k x, hseed]
+  exact (VASS.joinAtOutput_slice_iff (d := d) (e := VASS.CopySpace d e)
+    component (fun _ => VASS.deltaOut Q) (seeds b) b.unaryRules x).symm
 
 end BoundedDepth
 
