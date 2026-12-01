@@ -80,6 +80,7 @@ private theorem m46t1_sub {n : ℕ} {f g : QVec n → ℚ}
   obtain ⟨b, hb⟩ := hg
   refine ⟨fun j => a j - b j, ?_⟩
   intro w
+  show dotQ (fun j => a j - b j) w = f w - g w
   rw [← ha w, ← hb w]
   simp only [m46t1_dot, sub_mul, Finset.sum_sub_distrib]
 
