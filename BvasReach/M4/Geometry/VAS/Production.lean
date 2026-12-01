@@ -799,13 +799,121 @@ theorem badWords_bounded {α β : Type*} (alphabet : List α)
   rw [tj, tk]
   exact hrel
 
+private theorem prodUniform_walkFacts (g : ProductionTriple A)
+    {u v : Vertex d} {p : List (Arc d)} (hp : Walk g.graph u p v) :
+    v ∈ g.graph.vertices ∧ ∀ a ∈ p.map Arc.act, a ∈ A := by
+  induction hp with
+  | nil hu => exact ⟨hu, by simp⟩
+  | @cons e p t he h ih =>
+      refine ⟨ih.1, ?_⟩
+      intro a ha
+      change a ∈ e.act :: p.map Arc.act at ha
+      rcases List.mem_cons.mp ha with rfl | ha'
+      · exact (g.graph_incidence.2 e he).2.1
+      · exact ih.2 a ha'
+
+private theorem prodUniform_walkTake (g : ProductionTriple A)
+    {u v : Vertex d} {p : List (Arc d)} (hp : Walk g.graph u p v)
+    (j : ℕ) (hj : j ≤ p.length) :
+    Walk g.graph u (p.take j)
+      ((u :: p.map Arc.dst)[j]'(by
+        simp only [List.length_cons, List.length_map]
+        omega)) := by
+  induction hp generalizing j with
+  | nil hu =>
+      cases j with
+      | zero => exact Walk.nil hu
+      | succ j => simp at hj
+  | @cons e p t he h ih =>
+      cases j with
+      | zero => exact Walk.nil (g.graph_incidence.2 e he).1
+      | succ j =>
+          exact Walk.cons he (ih j (Nat.le_of_succ_le_succ hj))
+
+private theorem prodUniform_readWalk (g : ProductionTriple A)
+    {s : Vertex d} {p : List (Arc d)} (hp : Walk g.graph g.special p s) :
+    s = projectState g.bounded
+      (fun i => (natToInt g.capacity i + (p.map Arc.act).sum i).toNat) := by
+  classical
+  funext i
+  by_cases hi : i ∈ g.bounded
+  · obtain ⟨n, hs, hn⟩ := g.walk_coordinates hp i hi
+    simpa [projectState, hi, ← hn] using hs
+  · have hs := (prodUniform_walkFacts g hp).1
+    change s ∈ g.graph_finite.1.toFinset at hs
+    have hm : s ∈ g.states := (Set.Finite.mem_toFinset _).mp hs
+    obtain ⟨q, _, heq⟩ := hm
+    simpa only [projectState, if_neg hi] using (congrFun heq i).symm
+
+private theorem prodUniform_wordCover {α : Type*} (L : List α) (n : ℕ) :
+    ∃ B : List (List α), ∀ w : List α, w.length ≤ n →
+      (∀ a ∈ w, a ∈ L) → w ∈ B := by
+  induction n with
+  | zero =>
+      refine ⟨[[]], ?_⟩
+      intro w hw _
+      cases w with
+      | nil => simp
+      | cons a t => simp at hw
+  | succ n ih =>
+      obtain ⟨B, hB⟩ := ih
+      refine ⟨[] :: L.flatMap (fun a => B.map (fun t => a :: t)), ?_⟩
+      intro w hw hall
+      cases w with
+      | nil => simp
+      | cons a t =>
+          apply List.mem_cons_of_mem
+          apply List.mem_flatMap.mpr
+          refine ⟨a, hall a (by simp), List.mem_map.mpr ⟨t, ?_, rfl⟩⟩
+          exact hB t (Nat.le_of_succ_le_succ hw)
+            (fun b hb => hall b (List.mem_cons_of_mem a hb))
+
 /-- Leroux 2012 Corollary 5.12, plan §4. At fixed capacity and projection
 the union of the vertex sets across all production triples is finite. -/
 theorem states_uniform_finite (A : List (ZVec d)) (c : NVec d)
     (I : Finset (Fin d)) :
     {s : Vertex d | ∃ g : ProductionTriple A,
       g.capacity = c ∧ g.bounded = I ∧ s ∈ g.graph.vertices}.Finite := by
-  sorry
+  classical
+  let decode : List (ZVec d) → NVec d :=
+    fun w i => (natToInt c i + w.sum i).toNat
+  let out : List (ZVec d) → Vertex d := fun w => projectState I (decode w)
+  have hmono {x y : NVec d} (hxy : x ≤ y) :
+      projectState I x ≤ projectState I y := by
+    intro i
+    by_cases hi : i ∈ I
+    · simpa only [projectState, if_pos hi, WithTop.coe_le_coe] using hxy i
+    · simp [projectState, hi]
+  obtain ⟨N, hN⟩ := badWords_bounded A (fun x y : NVec d => x ≤ y)
+    (nvec_wqo d) decode
+  obtain ⟨B, hB⟩ := prodUniform_wordCover A N
+  apply (B.map out).finite_toSet.subset
+  rintro s ⟨g, hc, hI, hs⟩
+  obtain ⟨p, hp, hbad⟩ := g.simple_access hs
+  have readWalk {r : List (Arc d)} {t : Vertex d}
+      (hr : Walk g.graph g.special r t) : t = out (r.map Arc.act) := by
+    simpa only [out, decode, hc, hI] using prodUniform_readWalk g hr
+  have hall := (prodUniform_walkFacts g hp).2
+  have hlen : (p.map Arc.act).length ≤ N := by
+    apply hN (p.map Arc.act) hall
+    intro j k hjk hk hle
+    have hk' : k ≤ p.length := by simpa only [List.length_map] using hk
+    have hj' : j ≤ p.length := by omega
+    have hindex {m : ℕ} (hm : m ≤ p.length) :
+        m < (g.special :: p.map Arc.dst).length := by
+      simp only [List.length_cons, List.length_map]
+      omega
+    have hpos (m : ℕ) (hm : m ≤ p.length) :
+        (g.special :: p.map Arc.dst)[m]'(hindex hm) =
+          out ((p.map Arc.act).take m) := by
+      simpa only [List.map_take] using
+        readWalk (prodUniform_walkTake g hp m hm)
+    -- CHECK: List.pairwise_iff_getElem takes the two bounds before the strict comparison.
+    apply List.pairwise_iff_getElem.mp hbad j k (hindex hj') (hindex hk') hjk
+    rw [hpos j hj', hpos k hk']
+    exact hmono hle
+  exact List.mem_map.mpr
+    ⟨p.map Arc.act, hB _ hlen hall, (readWalk hp).symm⟩
 
 structure ProductionDescription (d : ℕ) where
   graph : ProductionGraph d
@@ -825,6 +933,42 @@ def descriptions (A : List (ZVec d)) (c : NVec d) :
 5.16, plan §4. All three fields range over finite families. -/
 theorem productionDescriptions_finite (A : List (ZVec d)) (c : NVec d) :
     (descriptions A c).Finite := by
-  sorry
+  classical
+  let masks := (Finset.univ : Finset (Fin d)).powerset
+  have hmasks (J : Finset (Fin d)) : J ∈ masks :=
+    Finset.mem_powerset.mpr (fun _ _ => Finset.mem_univ _)
+  let V : Finset (Vertex d) :=
+    masks.biUnion (fun I => (states_uniform_finite A c I).toFinset)
+  have hV (g : ProductionTriple A) (hc : g.capacity = c) :
+      g.graph.vertices ⊆ V := by
+    intro s hs
+    apply Finset.mem_biUnion.mpr
+    refine ⟨g.bounded, hmasks _, ?_⟩
+    exact (Set.Finite.mem_toFinset (states_uniform_finite A c g.bounded)).mpr
+      ⟨g, hc, rfl, hs⟩
+  let E : Finset (Arc d) :=
+    (V.product (A.toFinset.product V)).image
+      (fun z => ⟨z.1, z.2.1, z.2.2⟩)
+  have hE (g : ProductionTriple A) (hc : g.capacity = c) :
+      g.graph.edges ⊆ E := by
+    intro e he
+    obtain ⟨hs, ha, ht⟩ := g.graph_incidence.2 e he
+    apply Finset.mem_image.mpr
+    refine ⟨(e.src, e.act, e.dst), ?_, rfl⟩
+    exact Finset.mem_product.mpr ⟨hV g hc hs,
+      Finset.mem_product.mpr ⟨List.mem_toFinset.mpr ha, hV g hc ht⟩⟩
+  let T := V.powerset.product (E.powerset.product (masks.product masks))
+  let pack : Finset (Vertex d) × Finset (Arc d) ×
+      Finset (Fin d) × Finset (Fin d) → ProductionDescription d :=
+    fun z => ⟨⟨z.1, z.2.1⟩, z.2.2.1, z.2.2.2⟩
+  apply (T.image pack).finite_toSet.subset
+  rintro D ⟨g, hc, rfl⟩
+  apply Finset.mem_image.mpr
+  refine ⟨(g.graph.vertices, g.graph.edges,
+    (productionDescription g).inputSupport, (productionDescription g).outputSupport),
+    ?_, rfl⟩
+  exact Finset.mem_product.mpr ⟨Finset.mem_powerset.mpr (hV g hc),
+    Finset.mem_product.mpr ⟨Finset.mem_powerset.mpr (hE g hc),
+      Finset.mem_product.mpr ⟨hmasks _, hmasks _⟩⟩⟩
 
 end BvasReach.M4.VAS
