@@ -37,10 +37,49 @@ def Executes (A : List (ZVec d)) (x : NVec d) (w : Word d) (y : NVec d) :
     Prop :=
   ∃ marks : List (Mark d), marks.map Prod.fst = w ∧ Trace A x marks y
 
+private theorem vasR1_trace_reachable {x y : NVec d} {ms : List (Mark d)}
+    (ht : Trace A x ms y) : CanReach A x y := by
+  induction ht with
+  | nil => exact Relation.ReflTransGen.refl
+  | cons ha he _ ih =>
+    exact Relation.ReflTransGen.head (r := Step A) ⟨_, ha, he⟩ ih
+
 /-- Leroux 2012 §4, plan §4. Words present the frozen reachability relation. -/
 theorem canReach_iff_executes (x y : NVec d) :
     CanReach A x y ↔ ∃ w, Executes A x w y := by
-  sorry
+  constructor
+  · intro h
+    refine Relation.ReflTransGen.head_induction_on (r := Step A) (b := y)
+      (motive := fun s _ => ∃ w, Executes A s w y) h ?_ ?_
+    · exact ⟨[], [], rfl, Trace.nil y⟩
+    · intro s u hsu _ ih
+      obtain ⟨a, ha, he⟩ := hsu
+      obtain ⟨w, ms, hm, ht⟩ := ih
+      exact ⟨a :: w, (a, u) :: ms, congrArg (List.cons a) hm,
+        Trace.cons ha he ht⟩
+  · rintro ⟨w, ms, hm, ht⟩
+    exact vasR1_trace_reachable ht
+
+private theorem vasR1_empty_ends {x y : NVec d}
+    (h : Executes A x [] y) : x = y := by
+  obtain ⟨ms, hm, ht⟩ := h
+  cases ht with
+  | nil => rfl
+  | cons => cases hm
+
+private theorem vasR1_exec_cons {x y : NVec d} {a : ZVec d} {w : Word d} :
+    Executes A x (a :: w) y ↔
+      ∃ z : NVec d, a ∈ A ∧ natToInt z = natToInt x + a ∧
+        Executes A z w y := by
+  constructor
+  · rintro ⟨ms, hm, ht⟩
+    cases ht with
+    | nil => cases hm
+    | cons ha he ht' =>
+      obtain ⟨rfl, rfl⟩ := List.cons.inj hm
+      exact ⟨_, ha, he, _, rfl, ht'⟩
+  · rintro ⟨z, ha, he, ms, hm, ht⟩
+    exact ⟨(a, z) :: ms, congrArg (List.cons a) hm, Trace.cons ha he ht⟩
 
 /-- Leroux 2012 §§4–5, plan §4. At a specified endpoint the displacement
 equation and nonnegativity of every prefix characterize executability. -/
@@ -48,20 +87,105 @@ theorem executes_iff_prefixes (x y : NVec d) (w : Word d) :
     Executes A x w y ↔
       (∀ a ∈ w, a ∈ A) ∧ natToInt y = natToInt x + w.sum ∧
       ∀ j ≤ w.length, ∀ i : Fin d, 0 ≤ natToInt x i + (w.take j).sum i := by
-  sorry
+  induction w generalizing x with
+  | nil =>
+    constructor
+    · intro h
+      have hxy := vasR1_empty_ends h
+      subst y
+      refine ⟨by simp, by simp, ?_⟩
+      intro j hj i
+      simp [natToInt_apply]
+    · rintro ⟨_, he, _⟩
+      have hy : y = x := natToInt_injective (by simpa using he)
+      subst y
+      exact ⟨[], rfl, Trace.nil x⟩
+  | cons a w ih =>
+    constructor
+    · intro h
+      obtain ⟨z, ha, hz, hw⟩ := vasR1_exec_cons.mp h
+      obtain ⟨hA, he, hp⟩ := (ih z).mp hw
+      refine ⟨?_, ?_, ?_⟩
+      · intro b hb
+        rcases List.mem_cons.mp hb with rfl | hb'
+        · exact ha
+        · exact hA b hb'
+      · simpa only [List.sum_cons, hz, add_assoc] using he
+      · intro j hj i
+        cases j with
+        | zero => simp [natToInt_apply]
+        | succ k =>
+          have hk := hp k (Nat.le_of_succ_le_succ hj) i
+          have hzi : natToInt z i = natToInt x i + a i := congrFun hz i
+          simpa only [List.take_succ_cons, List.sum_cons, Pi.add_apply, hzi,
+            add_assoc] using hk
+    · rintro ⟨hA, he, hp⟩
+      have hn (i : Fin d) : 0 ≤ natToInt x i + a i := by
+        have h1 := hp 1 (Nat.succ_le_succ (Nat.zero_le w.length)) i
+        change 0 ≤ natToInt x i + ([a] : Word d).sum i at h1
+        simpa only [List.sum_cons, List.sum_nil, add_zero] using h1
+      let z : NVec d := fun i => (natToInt x i + a i).toNat
+      have hz : natToInt z = natToInt x + a := by
+        funext i
+        change ((natToInt x i + a i).toNat : ℤ) = natToInt x i + a i
+        exact Int.toNat_of_nonneg (hn i)
+      apply vasR1_exec_cons.mpr
+      refine ⟨z, hA a (by simp), hz, (ih z).mpr ?_⟩
+      refine ⟨?_, ?_, ?_⟩
+      · intro b hb
+        exact hA b (List.mem_cons_of_mem a hb)
+      · simpa only [List.sum_cons, hz, add_assoc] using he
+      · intro j hj i
+        have hk := hp (j + 1) (Nat.succ_le_succ hj) i
+        have hzi : natToInt z i = natToInt x i + a i := congrFun hz i
+        simpa only [List.take_succ_cons, List.sum_cons, Pi.add_apply, hzi,
+          add_assoc] using hk
 
 /-- Leroux 2012 Lemma 5.2, plan §4. Execution is monotone under translation. -/
 theorem executes_translate {x y : NVec d} {w : Word d}
     (hw : Executes A x w y) (t : NVec d) :
     Executes A (x + t) w (y + t) := by
-  sorry
+  obtain ⟨hA, he, hp⟩ := (executes_iff_prefixes x y w).mp hw
+  apply (executes_iff_prefixes (x + t) (y + t) w).mpr
+  refine ⟨hA, ?_, ?_⟩
+  · simp only [natToInt_add, he, add_assoc, add_comm, add_left_comm]
+  · intro j hj i
+    have hk := hp j hj i
+    have ht : 0 ≤ natToInt t i := by simp [natToInt_apply]
+    simp only [natToInt_add, Pi.add_apply]
+    omega
+
+private theorem vasR1_trace_append {s t u : NVec d} {ms ns : List (Mark d)}
+    (h : Trace A s ms t) :
+    Trace A t ns u → Trace A s (ms ++ ns) u := by
+  induction h with
+  | nil => intro k; exact k
+  | cons ha he _ ih =>
+    intro k
+    exact Trace.cons ha he (ih k)
+
+private theorem vasR1_exec_append {s t u : NVec d} {v w : Word d} :
+    Executes A s v t → Executes A t w u → Executes A s (v ++ w) u := by
+  rintro ⟨ms, hm, h⟩ ⟨ns, hn, k⟩
+  exact ⟨ms ++ ns, by simp only [List.map_append, hm, hn],
+    vasR1_trace_append h k⟩
 
 /-- Leroux 2012 Lemmas 5.2 and 5.15, plan §4. Repeat at fixed capacity,
 keeping the unused inputs and accumulated outputs as offsets. -/
 theorem executes_repeat {c x y : NVec d} {w : Word d}
     (hw : Executes A (c + x) w (c + y)) (n : ℕ) :
     Executes A (c + n • x) (List.replicate n w).flatten (c + n • y) := by
-  sorry
+  induction n with
+  | zero =>
+    simpa using (show Executes A c [] c from ⟨[], rfl, Trace.nil c⟩)
+  | succ n ih =>
+    have hfirst := executes_translate hw (n • x)
+    have hrest := executes_translate ih y
+    have hmid : c + y + n • x = c + n • x + y := by ac_rfl
+    rw [hmid] at hfirst
+    have h := vasR1_exec_append hfirst hrest
+    simp only [List.replicate_succ, List.flatten_cons, succ_nsmul]
+    simpa only [add_assoc, add_comm, add_left_comm] using h
 
 def MarkLE (p q : Mark d) : Prop := p.1 = q.1 ∧ p.2 ≤ q.2
 
@@ -324,13 +448,40 @@ def offsetPairs (A : List (ZVec d)) (c : NVec d) : Set (ZVec (d + d)) :=
   {z | ∃ u v : NVec d, z = natToInt (Fin.append u v) ∧
     CanReach A (c + u) (c + v)}
 
+private theorem vasR1_append_zero {M : Type*} [Zero M] :
+    Fin.append (0 : Fin d → M) (0 : Fin d → M) = 0 := by
+  refine funext (Fin.addCases (m := d) (n := d) (fun i => ?_) (fun i => ?_))
+  · simp only [Fin.append_left, Pi.zero_apply]
+  · simp only [Fin.append_right, Pi.zero_apply]
+
+private theorem vasR1_append_add {M : Type*} [Add M]
+    (x y x' y' : Fin d → M) :
+    Fin.append (x + x') (y + y') = Fin.append x y + Fin.append x' y' := by
+  refine funext (Fin.addCases (m := d) (n := d) (fun i => ?_) (fun i => ?_))
+  · simp only [Pi.add_apply, Fin.append_left]
+  · simp only [Pi.add_apply, Fin.append_right]
+
+private theorem vasR1_reach_shift {x y : NVec d}
+    (h : CanReach A x y) (t : NVec d) : CanReach A (x + t) (y + t) := by
+  obtain ⟨w, hw⟩ := (canReach_iff_executes x y).mp h
+  exact (canReach_iff_executes _ _).mpr ⟨w, executes_translate hw t⟩
+
 /-- Leroux 2012 Lemma 5.2, plan §4. The empty run and translated
 concatenation give the two submonoid laws. -/
 theorem offsetPairs_closed (A : List (ZVec d)) (c : NVec d) :
     0 ∈ offsetPairs A c ∧
     ∀ ⦃p q⦄, p ∈ offsetPairs A c → q ∈ offsetPairs A c →
       p + q ∈ offsetPairs A c := by
-  sorry
+  constructor
+  · refine ⟨0, 0, ?_, Relation.ReflTransGen.refl⟩
+    rw [vasR1_append_zero, natToInt_zero]
+  · rintro p q ⟨u, v, rfl, h⟩ ⟨s, t, rfl, k⟩
+    refine ⟨u + s, v + t, ?_, ?_⟩
+    · rw [vasR1_append_add, natToInt_add]
+    · refine canReach_trans (y := c + (v + s)) ?_ ?_
+      · simpa only [add_assoc] using (vasR1_reach_shift h s)
+      · simpa only [add_assoc, add_comm, add_left_comm] using
+          (vasR1_reach_shift k v)
 
 def Transformer (A : List (ZVec d)) (c : NVec d) :
     AddSubmonoid (ZVec (d + d)) where
@@ -348,7 +499,14 @@ theorem composedPairs_closed (R S : AddSubmonoid (ZVec (d + d))) :
     0 ∈ composedPairs R S ∧
     ∀ ⦃p q⦄, p ∈ composedPairs R S → q ∈ composedPairs R S →
       p + q ∈ composedPairs R S := by
-  sorry
+  constructor
+  · refine ⟨0, 0, 0, (vasR1_append_zero (M := ℤ) (d := d)).symm, ?_, ?_⟩
+    · simpa only [vasR1_append_zero] using R.zero_mem
+    · simpa only [vasR1_append_zero] using S.zero_mem
+  · rintro p q ⟨x, y, t, rfl, hR, hS⟩ ⟨x', y', t', rfl, kR, kS⟩
+    refine ⟨x + x', y + y', t + t', (vasR1_append_add x t x' t').symm, ?_, ?_⟩
+    · simpa only [vasR1_append_add] using R.add_mem hR kR
+    · simpa only [vasR1_append_add] using S.add_mem hS kS
 
 def relComp (R S : AddSubmonoid (ZVec (d + d))) :
     AddSubmonoid (ZVec (d + d)) where
