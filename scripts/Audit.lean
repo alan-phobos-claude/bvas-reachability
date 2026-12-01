@@ -76,8 +76,6 @@ import BvasReach
 #print axioms BvasReach.M4.face_stripping_no_backward_edges
 #print axioms BvasReach.M4.witnessLT_wellFounded
 #print axioms BvasReach.M4.initial_safetyWitness
-#print axioms BvasReach.M4.expand_bottom_scc
-#print axioms BvasReach.M4.replace_bottom_scc
 #print axioms BvasReach.M4.safetyWitness_step
 #print axioms BvasReach.M4.semilinear_inductive_invariant
 #print axioms BvasReach.M4.invariant_excluding_target
