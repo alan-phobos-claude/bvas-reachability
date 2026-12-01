@@ -32,29 +32,152 @@ noncomputable def bounded (g : ProductionTriple A) : Finset (Fin d) := by
   classical
   exact Finset.univ.filter (fun i => ∃ b : ℕ, ∀ q ∈ g.visited, q i ≤ b)
 
+private theorem prodIntra_shift {x y : NVec d} (hr : CanReach A x y)
+    (z : NVec d) : CanReach A (x + z) (y + z) := by
+  obtain ⟨w, hw⟩ := (canReach_iff_executes (A := A) x y).mp hr
+  exact (canReach_iff_executes (A := A) _ _).mpr ⟨w, executes_translate hw z⟩
+
+private theorem prodIntra_insert_visit (g : ProductionTriple A) {q h : NVec d}
+    (hq : q ∈ g.visited) (hh : h ∈ g.intra) : q + h ∈ g.visited := by
+  obtain ⟨n, qin, qout⟩ := hq
+  obtain ⟨m, hin, hout⟩ := hh
+  refine ⟨m + n, ?_, ?_⟩
+  · apply canReach_trans (y := (g.capacity + n • g.input) + h)
+    · simpa only [add_nsmul, add_assoc, add_left_comm, add_comm] using
+        (prodIntra_shift hin (n • g.input))
+    · exact prodIntra_shift qin h
+  · apply canReach_trans (y := (g.capacity + n • g.output) + h)
+    · exact prodIntra_shift qout h
+    · simpa only [add_nsmul, add_assoc, add_left_comm, add_comm] using
+        (prodIntra_shift hout (n • g.output))
+
 /-- Leroux 2012 §5.1, plan §4. Intraproductions are periodic. -/
 theorem intra_closed (g : ProductionTriple A) :
     0 ∈ g.intra ∧ ∀ ⦃h k⦄, h ∈ g.intra → k ∈ g.intra → h + k ∈ g.intra := by
-  sorry
+  constructor
+  · have hr : CanReach A g.capacity g.capacity := Relation.ReflTransGen.refl
+    refine ⟨0, ?_, ?_⟩ <;> simpa only [zero_nsmul, add_zero] using hr
+  · intro h k hh hk
+    change g.capacity + (h + k) ∈ g.visited
+    rw [← add_assoc]
+    exact prodIntra_insert_visit g (q := g.capacity + h) hh hk
 
 /-- Leroux 2012 Lemma 5.5, plan §4. A whole witnessing run can be shifted
 between the entry and exit legs of an intraproduction. -/
 theorem visited_add_intra (g : ProductionTriple A) {q h : NVec d}
     (hq : q ∈ g.visited) (hh : h ∈ g.intra) : q + h ∈ g.visited := by
-  sorry
+  exact prodIntra_insert_visit g hq hh
 
 /-- Leroux 2012 Lemma 5.6, plan §4. Comparable visited configurations give
 an intraproduction dominating their difference. -/
 theorem intra_of_comparable (g : ProductionTriple A) {q t : NVec d}
     (hq : q ∈ g.visited) (ht : t ∈ g.visited) (hle : q ≤ t) :
     ∃ h ∈ g.intra, t ≤ q + h := by
-  sorry
+  obtain ⟨v, rfl⟩ : ∃ v : NVec d, t = q + v := by
+    refine ⟨t - q, ?_⟩
+    funext i
+    change t i = q i + (t i - q i)
+    have hi : q i ≤ t i := hle i
+    omega
+  obtain ⟨m, qin, qout⟩ := hq
+  obtain ⟨n, tin, tout⟩ := ht
+  let x : NVec d := m • g.input
+  let y : NVec d := m • g.output
+  refine ⟨v + x + y, ?_, ?_⟩
+  · refine ⟨n + m, ?_, ?_⟩
+    · apply canReach_trans (y := (q + v) + x)
+      · simpa only [x, add_nsmul, add_assoc] using (prodIntra_shift tin x)
+      · simpa only [x, y, add_assoc, add_left_comm, add_comm] using
+          (prodIntra_shift qout (v + x))
+    · apply canReach_trans (y := (q + v) + y)
+      · simpa only [x, y, add_assoc, add_left_comm, add_comm] using
+          (prodIntra_shift qin (v + y))
+      · simpa only [y, add_nsmul, add_assoc] using (prodIntra_shift tout y)
+  · intro i
+    change q i + v i ≤ q i + (v i + x i + y i)
+    omega
+
+private theorem prodIntra_bounded_iff (g : ProductionTriple A) (i : Fin d) :
+    i ∈ g.bounded ↔ ∃ b : ℕ, ∀ q ∈ g.visited, q i ≤ b := by
+  classical
+  simp only [bounded, Finset.mem_filter, Finset.mem_univ, true_and]
+
+private theorem prodIntra_zero_of_bounded (g : ProductionTriple A) {h : NVec d}
+    (hh : h ∈ g.intra) (i : Fin d) (hi : i ∈ g.bounded) : h i = 0 := by
+  obtain ⟨b, hb⟩ := (prodIntra_bounded_iff g i).mp hi
+  by_contra hn
+  have pump (n : ℕ) : ∃ q ∈ g.visited, n ≤ q i := by
+    induction n with
+    | zero =>
+      exact ⟨g.capacity + h, hh, Nat.zero_le _⟩
+    | succ n ih =>
+      obtain ⟨q, hq, hnq⟩ := ih
+      refine ⟨q + h, visited_add_intra g hq hh, ?_⟩
+      change n + 1 ≤ q i + h i
+      omega
+  obtain ⟨q, hq, hlarge⟩ := pump (b + 1)
+  have hsmall := hb q hq
+  omega
+
+private theorem prodIntra_pos_of_unbounded (g : ProductionTriple A) (i : Fin d)
+    (hi : i ∉ g.bounded) : ∃ h ∈ g.intra, 0 < h i := by
+  classical
+  have hw : WellQuasiOrdered (fun x y : g.visited => x.val ≤ y.val) := by
+    intro f
+    exact nvec_wqo d (fun n => (f n).val)
+  obtain ⟨B, hB⟩ := wqo_exists_finset_basis hw
+  by_contra hnone
+  apply hi
+  apply (prodIntra_bounded_iff g i).mpr
+  refine ⟨B.sup (fun u => u.val i), ?_⟩
+  intro t ht
+  obtain ⟨b, hb, hbt⟩ := hB ⟨t, ht⟩
+  obtain ⟨h, hh, hdom⟩ :=
+    intra_of_comparable g (q := b.val) (t := t) b.property ht hbt
+  have hz : h i = 0 := by
+    by_contra hn
+    exact hnone ⟨h, hh, by omega⟩
+  have hc : t i ≤ b.val i + h i := hdom i
+  have hle : t i ≤ b.val i := by simpa only [hz, add_zero] using hc
+  -- CHECK: Finset.le_sup is available through the transitive imports.
+  exact hle.trans (Finset.le_sup (f := fun u : g.visited => u.val i) hb)
 
 /-- Leroux 2012 Lemma 5.7, plan §4. One intraproduction grows every
 unbounded coordinate and vanishes on all bounded coordinates. -/
 theorem simultaneous_growth (g : ProductionTriple A) :
     ∃ h ∈ g.intra, ∀ i, h i = 0 ↔ i ∈ g.bounded := by
-  sorry
+  classical
+  have single (j : Fin d) : ∃ k ∈ g.intra, j ∉ g.bounded → 0 < k j := by
+    by_cases hj : j ∈ g.bounded
+    · exact ⟨0, (intra_closed g).1, fun hn => (hn hj).elim⟩
+    · obtain ⟨k, hk, hpos⟩ := prodIntra_pos_of_unbounded g j hj
+      exact ⟨k, hk, fun _ => hpos⟩
+  have collect (s : Finset (Fin d)) :
+      ∃ h ∈ g.intra, ∀ i ∈ s, i ∉ g.bounded → 0 < h i := by
+    induction s using Finset.induction_on with
+    | empty =>
+      exact ⟨0, (intra_closed g).1, by simp⟩
+    | insert j s _ ih =>
+      obtain ⟨h, hh, hs⟩ := ih
+      obtain ⟨k, hk, hj⟩ := single j
+      refine ⟨h + k, (intra_closed g).2 hh hk, ?_⟩
+      intro i hi hn
+      change 0 < h i + k i
+      rcases Finset.mem_insert.mp hi with hij | his
+      · subst i
+        have hp := hj hn
+        omega
+      · have hp := hs i his hn
+        omega
+  obtain ⟨h, hh, hpos⟩ := collect Finset.univ
+  refine ⟨h, hh, ?_⟩
+  intro i
+  constructor
+  · intro hz
+    by_contra hn
+    have hp := hpos i (Finset.mem_univ i) hn
+    omega
+  · exact prodIntra_zero_of_bounded g hh i
 
 end ProductionTriple
 
