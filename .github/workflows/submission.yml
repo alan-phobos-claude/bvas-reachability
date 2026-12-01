@@ -10,7 +10,7 @@ on:
     - cron: "17 3 * * *"
   push:
     branches: [main]
-    paths: [scripts/flatten.py, .github/workflows/submission.yml]
+    paths: [scripts/flatten.py, scripts/prune.py, scripts/minify.py, scripts/Unused.lean, .github/workflows/submission.yml]
 permissions:
   contents: read
 concurrency:
@@ -34,7 +34,18 @@ jobs:
       - name: Flatten
         run: |
           mkdir -p sub
-          python3 -I scripts/flatten.py sub/BranchingVAS.reachability_decidable.lean 2>&1 | tee flatten.txt
+          python3 -I scripts/flatten.py sub/full.lean 2>&1 | tee flatten.txt
+      # Shrink to fit the size cap: compile once with scripts/Unused.lean appended, which lists the declarations
+      # OMA.solution does not reach; delete those (scripts/prune.py), then squeeze whitespace (scripts/minify.py).
+      - name: Find unused declarations
+        run: |
+          cat sub/full.lean scripts/Unused.lean > sub/Analysis.lean
+          lake env lean sub/Analysis.lean > analysis.log 2>&1 || { tail -40 analysis.log; exit 1; }
+          grep -c '^UNUSED' analysis.log || true
+      - name: Prune and minify
+        run: |
+          python3 -I scripts/prune.py sub/full.lean analysis.log sub/pruned.lean 2>&1 | tee -a flatten.txt
+          python3 -I scripts/minify.py sub/pruned.lean sub/BranchingVAS.reachability_decidable.lean 2>&1 | tee -a flatten.txt
       - name: Site linter
         run: |
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/lefttosolve2/open-math-agents up
@@ -82,6 +93,7 @@ jobs:
           errors = len(re.findall(r": error", log))
           rc = os.environ.get("RC", "")
           print("## Submission dry run\n")
+          print("```\n" + read("flatten.txt").strip() + "\n```\n")
           print("| | value | site limit |\n|---|---|---|")
           print(f"| size | {size:.0f} KiB | 512 KiB (more via tools/large_proofs.txt, at most 4096) |")
           print(f"| lint | {'ok' if lint.get('ok') else '; '.join(lint.get('errors', ['did not run']))} | sorry expected until M4.6 |")
@@ -99,6 +111,9 @@ jobs:
           name: submission
           path: |
             sub/BranchingVAS.reachability_decidable.lean
+            sub/full.lean
+            analysis.log
+            flatten.txt
             lint.json
             compile.log
             time.txt
