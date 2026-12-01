@@ -155,7 +155,7 @@ private theorem expandRegion (s : SafetyWitness b Φ) (hΦ : IsSemilinearSet Φ)
   · let Touch (v : DirectedIRun b) := ∃ q ∈ Q, v.base.tgt + q ∈ R
     have enter {v : DirectedIRun b} (hv : v ∈ Γ) {x q : NVec d}
         (hx : x ∈ linearEnvelope v) (hit : v.base.tgt + q ∈ R) : x + q ∈ R := by
-      obtain ⟨k, hk, ←⟩ := offset hv hx
+      obtain ⟨k, hk, rfl⟩ := offset hv hx
       exact cyl ⟨_, hit, k, hk, by change (v.base.tgt + q) + k = _; ac_rfl⟩
     have seed : Touch w := by
       refine ⟨p, ?_, subset_reachMany b B I ⟨_, rfl, 0, Q.zero_mem, add_zero _⟩⟩
@@ -294,7 +294,8 @@ theorem safetyWitness_step (s : SafetyWitness b Φ) (hΦ : IsSemilinearSet Φ)
   obtain ⟨fs⟩ := exists_faceEnumeration (coneOf_fg fg)
   let S := strips Q fs (zImage X) (zImage E)
   have lifted {A : Set (NVec d)} (h : FinitaryCylindric (sccPeriods Γ) A) :
-      FinitaryCylindric Q (zImage A) := by rw [← hmap]; exact liftFinitary h
+      FinitaryCylindric Q (zImage A) := by
+    rw [show Q = (sccPeriods Γ).map natToInt from hmap.symm]; exact liftFinitary h
   have hs : FaceStrippingSpec Q (zImage X) (zImage E) fs S :=
     face_stripping fg full (lifted hX) (lifted env)
       (fun _ ⟨x, hx, he⟩ => ⟨x, hx.2, he⟩) fs
@@ -316,7 +317,7 @@ theorem safetyWitness_step (s : SafetyWitness b Φ) (hΦ : IsSemilinearSet Φ)
         strip_translate_into_X hs hji ((spec i u hu).targets a ha)
       have hqQ : q ∈ (sccPeriods Γ).map natToInt := by rw [hmap]; exact hq.1
       obtain ⟨p, _, rfl⟩ := hqQ
-      have source : a.tgt + p ∈ X := liftMem.mp (by simpa only [natToInt_add] using hit)
+      have source : a.tgt + p ∈ X := liftMem.mp (by rw [natToInt_add]; exact hit)
       have dest : natToInt (c.tgt + p) ∈ S j := by
         rw [natToInt_add]
         exact (hs.finitary j).cylindric ⟨_, (spec j v hj).targets c hc, _, hq, rfl⟩
