@@ -93,6 +93,9 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `rw [hz] at he` fails with "did not find `(none, v).2`" when `hz` comes from `intro` on a `let`-bound predicate defined by `match s.1` (the projection is left unreduced) | Restate first: `have hz' : v = … := hz`, then `rw [hz']`. Same for applying such a hypothesis: `have hu' : ∀ z, … := hu`. |
 | `simpa only [nsmul_eq_mul] using h` with `h : c + (b + 1) • u i ≤ b` on ℕ: mismatch `↑(b + 1) * u i` vs `(b + 1) * u i` (a `Nat.cast` ℕ → ℕ) | Add `Nat.cast_id` to the simp set. |
 | `simpa … using (Relation.ReflTransGen.refl : CanReach A x x)` fails (VAS `CanReach` is a `def`; same as `VASS.CanReach` above) | `simp only [...]; exact Relation.ReflTransGen.refl`. |
+| `List.take_length (l)`: "Function expected" (the list is implicit in this toolchain) | `List.take_of_length_le (le_of_eq hlen)`, or `List.take_length (l := l)`. |
+| `simp only [Pi.smul_apply, nsmul_eq_mul]` on ℕ-valued `(n • v) i` leaves `↑n * v i` (a ℕ → ℕ cast) that `omega` treats as a fresh atom (3rd occurrence) | Use `smul_eq_mul` instead of `nsmul_eq_mul` on ℕ. Put this in briefs. |
+| `simpa only [..., WithTop.coe_le_coe] using h` leaves `↑(x i) ≤ ↑(y i)` in `WithTop ℕ` | `simp only [...]`, then `exact_mod_cast h`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering
