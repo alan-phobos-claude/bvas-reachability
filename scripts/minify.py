@@ -4,7 +4,8 @@
 Usage: python3 scripts/minify.py IN OUT
   - Indentation is halved (Lean only compares columns, and halving even columns keeps every order); a line-leading
     `· tac` becomes `·tac`, so the tactic's column stays one more than the bullet's, like the lines under it.
-    A top-level command that has an odd indentation anywhere is left as it is.
+    The same goes for `{ ` and `| `. A top-level command keeps its indentation if it has an odd one anywhere, or a
+    line aligned with an inline token of its parent line (e.g. fields under `:= { a := ...`).
   - Spaces around common operators and after commas are dropped where no new token can form: the left neighbour is an
     identifier character or a closing bracket, and the right one must not extend the operator into a Mathlib token
     (see BOTH/LEFT). Nothing touches `-`, `/`, `.`, `|` or `<;>`.
@@ -46,25 +47,50 @@ def chunks(lines):
         yield cur
 
 
+OPENERS = ("· ", "{ ", "| ")
+
+
+def ind(l):
+    return len(l) - len(l.lstrip(" "))
+
+
+def aligned_inline(ch):
+    """True if some line starts at the column of an inline token of its parent line (the last line above it with a
+    smaller indentation), other than the token after a line-leading opener: halving would break that alignment."""
+    for i, l in enumerate(ch):
+        if not l.strip():
+            continue
+        n = ind(l)
+        for p in reversed(ch[:i]):
+            if p.strip() and ind(p) < n:
+                k = ind(p)
+                start = k + 2 if p[k:k + 2] in OPENERS else k
+                if n > start and n < len(p) and p[n] != " " and p[n - 1] == " ":
+                    return True
+                break
+    return False
+
+
 def main():
     src, dst = sys.argv[1:3]
     lines = open(src, encoding="utf-8").read().split("\n")
-    out = []
+    out, kept = [], 0
     for ch in chunks(lines):
-        halve = all((len(l) - len(l.lstrip(" "))) % 2 == 0 for l in ch if l.strip())
+        halve = all(ind(l) % 2 == 0 for l in ch if l.strip()) and not aligned_inline(ch)
+        kept += not halve
         for l in ch:
             body = l.lstrip(" ")
             n = len(l) - len(body)
             if halve:
                 n //= 2
-                if body.startswith("· "):
-                    body = "·" + body[2:]
+                if body[:2] in OPENERS:
+                    body = body[0] + body[2:]
             if body:
                 out.append(" " * n + squeeze(body))
     text = "\n".join(out)
     open(dst, "w", encoding="utf-8").write(text)
-    print(f"minified {len(open(src, encoding='utf-8').read().encode()) / 1024:.0f} -> {len(text.encode()) / 1024:.0f} KiB",
-          file=sys.stderr)
+    print(f"minified {len(open(src, encoding='utf-8').read().encode()) / 1024:.0f} -> {len(text.encode()) / 1024:.0f} KiB"
+          f" ({kept} commands keep their indentation)", file=sys.stderr)
 
 
 main()
