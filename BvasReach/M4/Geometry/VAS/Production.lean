@@ -838,7 +838,11 @@ private theorem prodUniform_readWalk (g : ProductionTriple A)
   funext i
   by_cases hi : i ∈ g.bounded
   · obtain ⟨n, hs, hn⟩ := g.walk_coordinates hp i hi
-    simpa [projectState, hi, ← hn] using hs
+    rw [hs]
+    show (n : WithTop ℕ) = (if i ∈ g.bounded then
+      (((natToInt g.capacity i + (p.map Arc.act).sum i).toNat : ℕ) : WithTop ℕ) else ⊤)
+    rw [if_pos hi, ← hn]
+    simp
   · have hs := (prodUniform_walkFacts g hp).1
     change s ∈ g.graph_finite.1.toFinset at hs
     have hm : s ∈ g.states := (Set.Finite.mem_toFinset _).mp hs
@@ -882,7 +886,9 @@ theorem states_uniform_finite (A : List (ZVec d)) (c : NVec d)
       projectState I x ≤ projectState I y := by
     intro i
     by_cases hi : i ∈ I
-    · simpa only [projectState, if_pos hi, WithTop.coe_le_coe] using hxy i
+    · simp only [projectState, if_pos hi]
+      have h : x i ≤ y i := hxy i
+      exact_mod_cast h
     · simp [projectState, hi]
   obtain ⟨N, hN⟩ := badWords_bounded A (fun x y : NVec d => x ≤ y)
     (nvec_wqo d) decode
