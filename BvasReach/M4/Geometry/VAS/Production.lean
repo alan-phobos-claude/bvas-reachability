@@ -224,11 +224,83 @@ being visited separately would give a different graph. -/
 def transitions (g : ProductionTriple A) : Set (Arc d) :=
   {e | ∃ r ∈ g.runs, e ∈ projectedArcs g.bounded r.src r.marks}
 
+private theorem pg2_coord_bound (g : ProductionTriple A) {i : Fin d}
+    (hi : i ∈ g.bounded) : ∃ b : ℕ, ∀ q ∈ g.visited, q i ≤ b := by
+  classical
+  simpa only [bounded, Finset.mem_filter, Finset.mem_univ, true_and] using hi
+
+private theorem pg2_trace_reach {x z : NVec d} {l : List (Mark d)}
+    (ht : Trace A x l z) : CanReach A x z :=
+  (canReach_iff_executes (A := A) x z).2 ⟨l.map Prod.fst, l, rfl, ht⟩
+
+private theorem pg2_trace_fields (g : ProductionTriple A) (n : ℕ)
+    {x z : NVec d} {l : List (Mark d)} (ht : Trace A x l z) :
+    CanReach A (g.capacity + n • g.input) x →
+    CanReach A z (g.capacity + n • g.output) →
+    ∀ e ∈ projectedArcs g.bounded x l,
+      e.src ∈ g.states ∧ e.act ∈ A ∧ e.dst ∈ g.states := by
+  induction ht with
+  | nil x =>
+      intro _ _ e he
+      simp [projectedArcs] at he
+  | @cons x y z a rest ha hxy hrest ih =>
+      intro hin hout e he
+      have hstep : CanReach A x y :=
+        Relation.ReflTransGen.single (show Step A x y from ⟨a, ha, hxy⟩)
+      have hyin := canReach_trans hin hstep
+      simp only [projectedArcs, List.mem_cons] at he
+      rcases he with he | he
+      · subst e
+        have hyout := canReach_trans (pg2_trace_reach hrest) hout
+        have hx : x ∈ g.visited := ⟨n, hin, canReach_trans hstep hyout⟩
+        have hy : y ∈ g.visited := ⟨n, hyin, hyout⟩
+        exact ⟨⟨x, hx, rfl⟩, ha, ⟨y, hy, rfl⟩⟩
+      · exact ih hyin hout e he
+
+private theorem pg2_transition_fields (g : ProductionTriple A) {e : Arc d}
+    (he : e ∈ g.transitions) :
+    e.src ∈ g.states ∧ e.act ∈ A ∧ e.dst ∈ g.states := by
+  rcases he with ⟨r, hr, hm⟩
+  rcases hr with ⟨n, hx, hz⟩
+  have hin : CanReach A (g.capacity + n • g.input) r.src := by
+    rw [hx] <;> exact Relation.ReflTransGen.refl
+  have hout : CanReach A r.dst (g.capacity + n • g.output) := by
+    rw [hz] <;> exact Relation.ReflTransGen.refl
+  exact pg2_trace_fields g n r.valid hin hout e hm
+
 /-- Leroux 2012 §5.2, plan §4. Coordinate bounds give finite vertex sets,
 and the finite action alphabet then gives finite transition sets. -/
 theorem graph_finite (g : ProductionTriple A) :
     g.states.Finite ∧ g.transitions.Finite := by
-  sorry
+  classical
+  have hb (i : Fin d) : ∃ b : ℕ, i ∈ g.bounded → ∀ q ∈ g.visited, q i ≤ b := by
+    by_cases hi : i ∈ g.bounded
+    · obtain ⟨b, h⟩ := pg2_coord_bound g hi
+      exact ⟨b, fun _ => h⟩
+    · exact ⟨0, fun h => (hi h).elim⟩
+  let B (i : Fin d) : ℕ := Classical.choose (hb i)
+  let f : ((i : Fin d) → Fin (B i + 1)) → Vertex d :=
+    fun v => projectState g.bounded (fun i => (v i).val)
+  have hS : g.states.Finite := by
+    apply (Finset.univ.image f).finite_toSet.subset
+    rintro s ⟨q, hq, rfl⟩
+    let v (i : Fin d) : Fin (B i + 1) :=
+      ⟨min (q i) (B i), Nat.lt_succ_of_le (min_le_right _ _)⟩
+    refine Finset.mem_image.mpr ⟨v, Finset.mem_univ _, ?_⟩
+    funext i
+    by_cases hi : i ∈ g.bounded
+    · have hqi : q i ≤ B i := Classical.choose_spec (hb i) hi q hq
+      simp [f, projectState, v, hi, min_eq_left hqi]
+    · simp [f, projectState, hi]
+  letI : Fintype ↥g.states := hS.fintype
+  let mkEdge : (↥g.states × ↥A.toFinset × ↥g.states) → Arc d :=
+    fun b => ⟨b.1.val, b.2.1.val, b.2.2.val⟩
+  refine ⟨hS, (Finset.univ.image mkEdge).finite_toSet.subset ?_⟩
+  intro e he
+  obtain ⟨hs, ha, ht⟩ := pg2_transition_fields g he
+  have ha' : e.act ∈ A.toFinset := by simpa using ha
+  exact Finset.mem_image.mpr
+    ⟨(⟨e.src, hs⟩, ⟨e.act, ha'⟩, ⟨e.dst, ht⟩), Finset.mem_univ _, rfl⟩
 
 noncomputable def graph (g : ProductionTriple A) : ProductionGraph d :=
   ⟨g.graph_finite.1.toFinset, g.graph_finite.2.toFinset⟩
@@ -238,7 +310,34 @@ Every recorded transition has endpoints in the graph and an allowed label. -/
 theorem graph_incidence (g : ProductionTriple A) :
     g.special ∈ g.graph.vertices ∧ ∀ e ∈ g.graph.edges,
       e.src ∈ g.graph.vertices ∧ e.act ∈ A ∧ e.dst ∈ g.graph.vertices := by
-  sorry
+  simp only [graph, Set.Finite.mem_toFinset]
+  constructor
+  · refine ⟨g.capacity, ?_, rfl⟩
+    refine ⟨0, ?_, ?_⟩ <;>
+      simpa only [zero_smul, add_zero] using
+        (Relation.ReflTransGen.refl : CanReach A g.capacity g.capacity)
+  · intro e he
+    exact pg2_transition_fields g he
+
+private theorem pg2_project_scaled (g : ProductionTriple A) (u : NVec d)
+    (hv : ∀ k : ℕ, g.capacity + k • u ∈ g.visited) (n : ℕ) :
+    projectState g.bounded (g.capacity + n • u) = g.special := by
+  funext i
+  by_cases hi : i ∈ g.bounded
+  · obtain ⟨b, hb⟩ := pg2_coord_bound g hi
+    have hbig := hb _ (hv (b + 1))
+    simp only [Pi.add_apply, Pi.smul_apply] at hbig
+    have hm : g.capacity i + (b + 1) * u i ≤ b := by
+      simpa only [nsmul_eq_mul] using hbig
+    have hu : u i = 0 := by
+      by_contra hn
+      have hpos : 1 ≤ u i := by omega
+      have hle := Nat.mul_le_mul_left (b + 1) hpos
+      rw [Nat.mul_one] at hle
+      omega
+    simp only [special, projectState, if_pos hi, Pi.add_apply, Pi.smul_apply,
+      hu, smul_zero, add_zero]
+  · simp [special, projectState, hi]
 
 /-- Leroux 2012 Corollary 5.9, plan §4. Both endpoints project to the
 special state for every scale, including scale zero. -/
@@ -246,17 +345,115 @@ theorem projected_endpoints (g : ProductionTriple A) {r : Run A}
     (hr : r ∈ g.runs) :
     projectState g.bounded r.src = g.special ∧
     projectState g.bounded r.dst = g.special := by
-  sorry
+  obtain ⟨w, hw⟩ := (canReach_iff_executes (A := A) _ _).1 g.reachable
+  have hk (k : ℕ) : CanReach A (g.capacity + k • g.input)
+      (g.capacity + k • g.output) :=
+    (canReach_iff_executes (A := A) _ _).2
+      ⟨_, executes_repeat (c := g.capacity) (x := g.input) (y := g.output) hw k⟩
+  obtain ⟨n, hs, ht⟩ := hr
+  rw [hs, ht]
+  exact ⟨pg2_project_scaled g g.input
+      (fun k => ⟨k, Relation.ReflTransGen.refl, hk k⟩) n,
+    pg2_project_scaled g g.output
+      (fun k => ⟨k, hk k, Relation.ReflTransGen.refl⟩) n⟩
+
+private theorem pg2_run_edges (g : ProductionTriple A) {r : Run A}
+    (hr : r ∈ g.runs) :
+    ∀ e ∈ projectedArcs g.bounded r.src r.marks, e ∈ g.graph.edges := by
+  intro e he
+  simp only [graph, Set.Finite.mem_toFinset]
+  exact ⟨r, hr, he⟩
+
+private theorem pg2_walk_of_trace (g : ProductionTriple A)
+    {x z : NVec d} {l : List (Mark d)} (ht : Trace A x l z) :
+    projectState g.bounded z ∈ g.graph.vertices →
+    (∀ e ∈ projectedArcs g.bounded x l, e ∈ g.graph.edges) →
+    Walk g.graph (projectState g.bounded x) (projectedArcs g.bounded x l)
+      (projectState g.bounded z) := by
+  induction ht with
+  | nil x =>
+      intro hx _
+      exact Walk.nil hx
+  | @cons x y z a rest ha hxy hrest ih =>
+      intro hz he
+      let e : Arc d := ⟨projectState g.bounded x, a, projectState g.bounded y⟩
+      change ∀ f ∈ e :: projectedArcs g.bounded y rest, f ∈ g.graph.edges at he
+      exact Walk.cons (e := e) (he e (List.mem_cons.mpr (Or.inl rfl)))
+        (ih hz (fun f hf => he f (List.mem_cons.mpr (Or.inr hf))))
 
 /-- Leroux 2012 Corollaries 5.9–5.10, plan §4. Projection preserves the
 entire labelled run as a closed walk. -/
 theorem run_cycle (g : ProductionTriple A) {r : Run A} (hr : r ∈ g.runs) :
     Walk g.graph g.special (projectedArcs g.bounded r.src r.marks) g.special := by
-  sorry
+  obtain ⟨hs, ht⟩ := g.projected_endpoints hr
+  have hv : projectState g.bounded r.dst ∈ g.graph.vertices := by
+    rw [ht]
+    exact g.graph_incidence.1
+  have h := pg2_walk_of_trace g r.valid hv (pg2_run_edges g hr)
+  simpa only [hs, ht] using h
+
+private theorem pg2_join_traces (I : Finset (Fin d)) {x y : NVec d}
+    {p : List (Mark d)} (hp : Trace A x p y) :
+    ∀ {z : NVec d} {q : List (Mark d)}, Trace A y q z →
+      Trace A x (p ++ q) z ∧
+        projectedArcs I x (p ++ q) = projectedArcs I x p ++ projectedArcs I y q := by
+  induction hp with
+  | nil x =>
+      intro z q hq
+      exact ⟨hq, rfl⟩
+  | @cons x y z a rest ha hxy hrest ih =>
+      intro t q hq
+      obtain ⟨h, heq⟩ := ih hq
+      refine ⟨Trace.cons ha hxy h, ?_⟩
+      simp only [List.cons_append, projectedArcs, heq]
+
+private theorem pg2_access_legs (g : ProductionTriple A) {s : Vertex d}
+    (hs : s ∈ g.graph.vertices) :
+    (∃ p, Walk g.graph g.special p s) ∧ (∃ q, Walk g.graph s q g.special) := by
+  have hs' : s ∈ g.states := by
+    simpa only [graph, Set.Finite.mem_toFinset] using hs
+  obtain ⟨v, hv, rfl⟩ := hs'
+  obtain ⟨n, hin, hout⟩ := hv
+  let x := g.capacity + n • g.input
+  let z := g.capacity + n • g.output
+  obtain ⟨_, p, _, hp⟩ := (canReach_iff_executes (A := A) x v).1 hin
+  obtain ⟨_, q, _, hq⟩ := (canReach_iff_executes (A := A) v z).1 hout
+  obtain ⟨htrace, hsplit⟩ := pg2_join_traces g.bounded hp hq
+  let r : Run A := ⟨x, z, p ++ q, htrace⟩
+  have hr : r ∈ g.runs := ⟨n, rfl, rfl⟩
+  have hx : projectState g.bounded x = g.special := (g.projected_endpoints hr).1
+  have hz : projectState g.bounded z = g.special := (g.projected_endpoints hr).2
+  have hend : projectState g.bounded z ∈ g.graph.vertices := by
+    rw [hz]
+    exact g.graph_incidence.1
+  have hall : ∀ e ∈ projectedArcs g.bounded x (p ++ q), e ∈ g.graph.edges :=
+    pg2_run_edges g (r := r) hr
+  rw [hsplit] at hall
+  have win := pg2_walk_of_trace g hp hs
+    (fun e he => hall e (List.mem_append.mpr (Or.inl he)))
+  have wout := pg2_walk_of_trace g hq hend
+    (fun e he => hall e (List.mem_append.mpr (Or.inr he)))
+  rw [hx] at win
+  rw [hz] at wout
+  exact ⟨⟨_, win⟩, ⟨_, wout⟩⟩
+
+private theorem pg2_append_walk {G : ProductionGraph d} {s t : Vertex d}
+    {p : List (Arc d)} (hp : Walk G s p t) :
+    ∀ {u : Vertex d} {q : List (Arc d)}, Walk G t q u → Walk G s (p ++ q) u := by
+  induction hp with
+  | nil hs =>
+      intro u q hq
+      exact hq
+  | cons he ht ih =>
+      intro u q hq
+      exact Walk.cons he (ih hq)
 
 /-- Leroux 2012 Corollary 5.10, plan §4. Split a projected run at a visit. -/
 theorem graph_connected (g : ProductionTriple A) : StronglyConnected g.graph := by
-  sorry
+  intro s hs t ht
+  obtain ⟨p, hp⟩ := (pg2_access_legs g hs).2
+  obtain ⟨q, hq⟩ := (pg2_access_legs g ht).1
+  exact ⟨p ++ q, pg2_append_walk hp hq⟩
 
 /-- Leroux 2012 Corollary 5.11, plan §4. Distinct states of one graph
 are incomparable in the canonical vertex type. -/
