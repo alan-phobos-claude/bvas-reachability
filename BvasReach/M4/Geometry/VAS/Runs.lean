@@ -1,5 +1,6 @@
 import BvasReach.M4.Geometry.VAS
 import Mathlib.Data.List.Forall2
+import Mathlib.Order.WellFoundedSet
 
 /-! # Executions, the run order, and integer transformer relations -/
 
@@ -67,23 +68,60 @@ def MarkLE (p q : Mark d) : Prop := p.1 = q.1 ∧ p.2 ≤ q.2
 def RunLE (r s : Run A) : Prop :=
   r.src ≤ s.src ∧ r.dst ≤ s.dst ∧ List.SublistForall₂ MarkLE r.marks s.marks
 
+private theorem runsWqo_markPreorder (d : ℕ) : IsPreorder (Mark d) MarkLE :=
+  { refl := fun p => ⟨rfl, le_refl p.2⟩
+    trans := fun _ _ _ hpq hqr =>
+      ⟨Eq.trans hpq.1 hqr.1, le_trans hpq.2 hqr.2⟩ }
+
 /-- Leroux 2012 Lemma 4.1, plan §4. Higman's alphabet is restricted to the
 finite action list. The counter component uses Dickson's order. -/
 theorem markedWords_wqo (A : List (ZVec d)) :
     WQOOn {l : List (Mark d) | ∀ p ∈ l, p.1 ∈ A}
       (List.SublistForall₂ MarkLE) := by
-  sorry
+  letI : IsPreorder (Mark d) MarkLE := runsWqo_markPreorder d
+  have hletters : Set.PartiallyWellOrderedOn {p : Mark d | p.1 ∈ A} MarkLE := by
+    intro f
+    obtain ⟨g, hg⟩ :=
+      (nvec_wqo d).exists_monotone_subseq (fun n => (f n).1.2)
+    -- CHECK: Set.Finite.exists_lt_map_eq_of_forall_mem
+    obtain ⟨i, j, hij, heq⟩ :=
+      A.finite_toSet.exists_lt_map_eq_of_forall_mem
+        (f := fun n : ℕ => (f (g n)).1.1) (fun n => (f (g n)).2)
+    exact ⟨g i, g j, g.strictMono hij, heq, hg i j hij.le⟩
+  exact Set.PartiallyWellOrderedOn.partiallyWellOrderedOn_sublistForall₂ MarkLE hletters
 
 /-- Leroux 2012 Lemma 4.1, plan §4. Run comparison is transitive. -/
 theorem runLE_trans {r s t : Run A} :
     RunLE r s → RunLE s t → RunLE r t := by
-  sorry
+  letI : IsPreorder (Mark d) MarkLE := runsWqo_markPreorder d
+  intro hrs hst
+  exact ⟨le_trans hrs.1 hst.1, le_trans hrs.2.1 hst.2.1,
+    trans_of (List.SublistForall₂ (MarkLE (d := d))) hrs.2.2 hst.2.2⟩
+
+private theorem runsWqo_traceAlphabet {x z : NVec d} {l : List (Mark d)}
+    (h : Trace A x l z) : ∀ p ∈ l, p.1 ∈ A := by
+  induction h with
+  | nil _ => simp
+  | cons ha _ _ ih =>
+    intro p hp
+    rcases List.mem_cons.mp hp with heq | htail
+    · subst p
+      exact ha
+    · exact ih p htail
 
 /-- Leroux 2012 Lemma 4.1, plan §4. The two endpoints and the marked word
 give a product WQO, including on runs of length zero. -/
 theorem runLE_wqo (A : List (ZVec d)) :
     WellQuasiOrdered (RunLE (A := A)) := by
-  sorry
+  let W := {l : List (Mark d) // ∀ p ∈ l, p.1 ∈ A}
+  have hw : WellQuasiOrdered (fun x y : W => List.SublistForall₂ MarkLE x.1 y.1) :=
+    markedWords_wqo A
+  have hp := (nvec_wqo d).prod ((nvec_wqo d).prod hw)
+  let encode (r : Run A) : NVec d × NVec d × W :=
+    (r.src, r.dst, ⟨r.marks, runsWqo_traceAlphabet r.valid⟩)
+  intro f
+  obtain ⟨i, j, hij, h⟩ := hp (fun n => encode (f n))
+  exact ⟨i, j, hij, h⟩
 
 /-- The gaps execute at consecutive capacities. A retained action crosses a
 gap boundary with the same offset on either side. -/
