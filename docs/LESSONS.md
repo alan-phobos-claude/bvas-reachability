@@ -91,6 +91,8 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `rintro ⟨rfl, …⟩` on `a' = a` eliminates `a` (the right-hand variable), so a later `… a c` says "Unknown identifier" | Pass `_` for the substituted variables. |
 | `simp only [v2Bump, if_pos rfl]` leaves `if True then 1 else 0`, and omega can't see through it | Prove `have h1 : v2Bump i i = 1 := by simp [v2Bump]` and rewrite with `h1`. |
 | `rw [hz] at he` fails with "did not find `(none, v).2`" when `hz` comes from `intro` on a `let`-bound predicate defined by `match s.1` (the projection is left unreduced) | Restate first: `have hz' : v = … := hz`, then `rw [hz']`. Same for applying such a hypothesis: `have hu' : ∀ z, … := hu`. |
+| `simpa only [nsmul_eq_mul] using h` with `h : c + (b + 1) • u i ≤ b` on ℕ: mismatch `↑(b + 1) * u i` vs `(b + 1) * u i` (a `Nat.cast` ℕ → ℕ) | Add `Nat.cast_id` to the simp set. |
+| `simpa … using (Relation.ReflTransGen.refl : CanReach A x x)` fails (VAS `CanReach` is a `def`; same as `VASS.CanReach` above) | `simp only [...]; exact Relation.ReflTransGen.refl`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering
