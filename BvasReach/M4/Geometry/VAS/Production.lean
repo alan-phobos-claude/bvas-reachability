@@ -454,12 +454,112 @@ theorem graph_connected (g : ProductionTriple A) : StronglyConnected g.graph := 
   obtain ⟨q, hq⟩ := (pg2_access_legs g ht).1
   exact ⟨p ++ q, pg2_append_walk hp hq⟩
 
+private theorem p3_intra_multiple (g : ProductionTriple A) {v : NVec d}
+    (hv : v ∈ g.intra) (n : ℕ) : n • v ∈ g.intra := by
+  induction n with
+  | zero => simpa only [zero_nsmul] using g.intra_closed.1
+  | succ n ih =>
+    simpa only [succ_nsmul] using g.intra_closed.2 ih hv
+
+private theorem p3_le_multiple (a k : ℕ) (hk : k ≠ 0) : a ≤ a * k := by
+  have h : 1 ≤ k := by omega
+  simpa only [Nat.mul_one] using Nat.mul_le_mul_left a h
+
+private theorem p3_intra_zero_on_bound (g : ProductionTriple A)
+    {v : NVec d} (hv : v ∈ g.intra) {i : Fin d} (hi : i ∈ g.bounded) :
+    v i = 0 := by
+  classical
+  have hb : ∃ b : ℕ, ∀ q ∈ g.visited, q i ≤ b := by
+    simpa [bounded] using hi
+  obtain ⟨b, hb⟩ := hb
+  have hvis : g.capacity + (b + 1) • v ∈ g.visited :=
+    p3_intra_multiple g hv (b + 1)
+  have hc := hb _ hvis
+  simp only [Pi.add_apply, Pi.smul_apply, nsmul_eq_mul] at hc
+  by_contra hn
+  have hlarge := p3_le_multiple (b + 1) (v i) hn
+  omega
+
 /-- Leroux 2012 Corollary 5.11, plan §4. Distinct states of one graph
 are incomparable in the canonical vertex type. -/
 theorem states_antichain (g : ProductionTriple A) {s t : Vertex d}
     (hs : s ∈ g.graph.vertices) (ht : t ∈ g.graph.vertices) (hle : s ≤ t) :
     s = t := by
-  sorry
+  classical
+  have hs' : s ∈ g.states := by
+    simpa only [graph, Set.Finite.mem_toFinset] using hs
+  have ht' : t ∈ g.states := by
+    simpa only [graph, Set.Finite.mem_toFinset] using ht
+  obtain ⟨q, hq, rfl⟩ := hs'
+  obtain ⟨r, hr, rfl⟩ := ht'
+  obtain ⟨v, hv, hzeros⟩ := g.simultaneous_growth
+  let M : ℕ := Finset.univ.sup q
+  have hM (i : Fin d) : q i ≤ M := by
+    -- CHECK: Finset.le_sup
+    exact Finset.le_sup (f := q) (Finset.mem_univ i)
+  have hbounded_le (i : Fin d) (hi : i ∈ g.bounded) : q i ≤ r i := by
+    simpa [projectState, hi] using (hle i)
+  have hr' : r + M • v ∈ g.visited :=
+    g.visited_add_intra hr (p3_intra_multiple g hv M)
+  have hlift : q ≤ r + M • v := by
+    intro i
+    change q i ≤ r i + (M • v) i
+    simp only [Pi.smul_apply, nsmul_eq_mul]
+    by_cases hi : i ∈ g.bounded
+    · have h := hbounded_le i hi
+      omega
+    · have hn : v i ≠ 0 := fun h => hi ((hzeros i).1 h)
+      have h := p3_le_multiple M (v i) hn
+      have h' := hM i
+      omega
+  obtain ⟨k, hk, hdom⟩ := g.intra_of_comparable hq hr' hlift
+  funext i
+  by_cases hi : i ∈ g.bounded
+  · have h : (r + M • v) i ≤ (q + k) i := hdom i
+    have hrq : r i ≤ q i := by
+      simpa [Pi.add_apply, Pi.smul_apply, (hzeros i).2 hi,
+        p3_intra_zero_on_bound g hk hi] using h
+    have he := le_antisymm (hbounded_le i hi) hrq
+    simp [projectState, hi, he]
+  · simp [projectState, hi]
+
+private theorem p3_cut_bad_walk (g : ProductionTriple A)
+    {a b : Vertex d} {p : List (Arc d)} (hw : Walk g.graph a p b) :
+    (a :: p.map Arc.dst).Pairwise (fun x y => ¬ x ≤ y) →
+    ∀ u ∈ a :: p.map Arc.dst, u ∈ g.graph.vertices ∧
+      ∃ q, Walk g.graph u q b ∧
+        (u :: q.map Arc.dst).Pairwise (fun x y => ¬ x ≤ y) := by
+  induction hw with
+  | @nil a ha =>
+    intro hb u hu
+    have hue : u = a := by simpa using hu
+    subst u
+    exact ⟨ha, [], Walk.nil ha, hb⟩
+  | @cons e p b he hw ih =>
+    intro hb u hu
+    rcases List.mem_cons.mp hu with hue | hu'
+    · subst u
+      exact ⟨(g.graph_incidence.2 e he).1, e :: p, Walk.cons he hw, hb⟩
+    · exact ih (List.pairwise_cons.mp hb).2 u hu'
+
+private theorem p3_erase_access_loops (g : ProductionTriple A)
+    {a b : Vertex d} {p : List (Arc d)} (hw : Walk g.graph a p b) :
+    ∃ q, Walk g.graph a q b ∧
+      (a :: q.map Arc.dst).Pairwise (fun x y => ¬ x ≤ y) := by
+  classical
+  induction hw with
+  | nil ha => exact ⟨[], Walk.nil ha, by simp⟩
+  | @cons e p b he hw ih =>
+    obtain ⟨q, hq, hbad⟩ := ih
+    by_cases hrep : e.src ∈ e.dst :: q.map Arc.dst
+    · exact (p3_cut_bad_walk g hq hbad e.src hrep).2
+    · refine ⟨e :: q, Walk.cons he hq, List.pairwise_cons.mpr ⟨?_, hbad⟩⟩
+      intro u hu hle
+      have hu' : u ∈ e.dst :: q.map Arc.dst := hu
+      have hvertex := (p3_cut_bad_walk g hq hbad u hu').1
+      have heq : e.src = u :=
+        g.states_antichain (g.graph_incidence.2 e he).1 hvertex hle
+      exact hrep (heq.symm ▸ hu')
 
 /-- Leroux 2012 Corollary 5.12, plan §4. Erasing loops gives an access
 walk whose sequence of vertices is bad for the coordinate order. -/
@@ -467,7 +567,54 @@ theorem simple_access (g : ProductionTriple A) {s : Vertex d}
     (hs : s ∈ g.graph.vertices) :
     ∃ p, Walk g.graph g.special p s ∧
       (g.special :: p.map Arc.dst).Pairwise (fun x y => ¬ x ≤ y) := by
-  sorry
+  obtain ⟨p, hp⟩ := g.graph_connected g.special g.graph_incidence.1 s hs
+  exact p3_erase_access_loops g hp
+
+private theorem p3_trace_arc_coordinate {I : Finset (Fin d)} {i : Fin d}
+    (hi : i ∈ I) {x z : NVec d} {ms : List (Mark d)}
+    (ht : Trace A x ms z) (e : Arc d) :
+    e ∈ projectedArcs I x ms →
+    ∀ m : ℕ, e.src i = (m : WithTop ℕ) →
+      ∃ n : ℕ, e.dst i = (n : WithTop ℕ) ∧ (n : ℤ) = (m : ℤ) + e.act i := by
+  induction ht with
+  | nil x => simp [projectedArcs]
+  | @cons x y z a rest ha hxy ht ih =>
+    intro he
+    change e ∈ (⟨projectState I x, a, projectState I y⟩ : Arc d) ::
+      projectedArcs I y rest at he
+    rcases List.mem_cons.mp he with heq | htail
+    · subst e
+      intro m hm
+      change projectState I x i = (m : WithTop ℕ) at hm
+      have hxm : x i = m := by simpa [projectState, hi] using hm
+      have hd := congrFun hxy i
+      change (y i : ℤ) = (x i : ℤ) + a i at hd
+      refine ⟨y i, ?_, ?_⟩
+      · change projectState I y i = (y i : WithTop ℕ)
+        simp [projectState, hi]
+      · exact hxm ▸ hd
+    · exact ih htail
+
+private theorem p3_walk_from_coordinate (g : ProductionTriple A)
+    {i : Fin d} (hi : i ∈ g.bounded) {a b : Vertex d} {p : List (Arc d)}
+    (hw : Walk g.graph a p b) :
+    ∀ m : ℕ, a i = (m : WithTop ℕ) →
+      ∃ n : ℕ, b i = (n : WithTop ℕ) ∧
+        (n : ℤ) = (m : ℤ) + (p.map Arc.act).sum i := by
+  induction hw with
+  | nil ha =>
+    intro m hm
+    exact ⟨m, hm, by simp⟩
+  | @cons e p b he hw ih =>
+    intro m hm
+    have htrans : e ∈ g.transitions := by
+      simpa only [graph, Set.Finite.mem_toFinset] using he
+    obtain ⟨r, _hr, her⟩ := htrans
+    obtain ⟨k, hk, hstep⟩ := p3_trace_arc_coordinate hi r.valid e her m hm
+    obtain ⟨n, hn, hsum⟩ := ih k hk
+    refine ⟨n, hn, ?_⟩
+    simp only [List.map_cons, List.sum_cons, Pi.add_apply]
+    omega
 
 /-- Leroux 2012 Corollary 5.12 and Lemma 5.15, plan §4. A word started at
 the special state determines every bounded coordinate, with its signed sum. -/
@@ -475,9 +622,51 @@ theorem walk_coordinates (g : ProductionTriple A) {s : Vertex d}
     {p : List (Arc d)} (hp : Walk g.graph g.special p s) :
     ∀ i ∈ g.bounded, ∃ n : ℕ, s i = (n : WithTop ℕ) ∧
       (n : ℤ) = natToInt g.capacity i + (p.map Arc.act).sum i := by
-  sorry
+  intro i hi
+  have hm : g.special i = (g.capacity i : WithTop ℕ) := by
+    simp [special, projectState, hi]
+  exact p3_walk_from_coordinate g hi hp (g.capacity i) hm
 
 end ProductionTriple
+
+private theorem badWords_finite_bounds_aux {α γ : Type*}
+    (alphabet : List α) (size : α → γ → ℕ) (P : α → γ → Prop)
+    (h : ∀ a ∈ alphabet, ∃ N : ℕ, ∀ v, P a v → size a v ≤ N) :
+    ∃ N : ℕ, ∀ a ∈ alphabet, ∀ v, P a v → size a v ≤ N := by
+  induction alphabet with
+  | nil =>
+      exact ⟨0, by simp⟩
+  | cons a alphabet ih =>
+      obtain ⟨M, hM⟩ := h a (by simp)
+      obtain ⟨N, hN⟩ := ih (by
+        intro b hb
+        exact h b (by simp [hb]))
+      refine ⟨M + N, ?_⟩
+      intro b hb v hv
+      rcases List.mem_cons.mp hb with heq | hb
+      · subst b
+        have := hM v hv
+        omega
+      · have := hN b hb v hv
+        omega
+
+private theorem badWords_take_append_aux {α : Type*}
+    (p v : List α) (n : ℕ) (hn : n ≤ p.length) :
+    (p ++ v).take n = p.take n := by
+  induction p generalizing n with
+  | nil =>
+      have hn0 : n = 0 := by simpa using hn
+      subst n
+      rfl
+  | cons a p ih =>
+      cases n with
+      | zero => rfl
+      | succ n =>
+          have hn' : n ≤ p.length := by
+            simp only [List.length_cons] at hn
+            omega
+          change a :: (p ++ v).take n = a :: p.take n
+          exact congrArg (List.cons a) (ih n hn')
 
 /-- Leroux 2012 Corollary 5.12, plan §4. The prefix tree of bad words
 over a finite alphabet has bounded depth. The decoder is shared by every
@@ -489,7 +678,127 @@ theorem badWords_bounded {α β : Type*} (alphabet : List α)
       (∀ j k : ℕ, j < k → k ≤ w.length →
         ¬ leB (decode (w.take j)) (decode (w.take k))) →
       w.length ≤ N := by
-  sorry
+  classical
+  let Good : List α → Prop := fun w =>
+    (∀ a ∈ w, a ∈ alphabet) ∧
+      (∀ j k : ℕ, j < k → k ≤ w.length →
+        ¬ leB (decode (w.take j)) (decode (w.take k)))
+  let U : List α → Prop := fun p =>
+    ∀ N : ℕ, ∃ v : List α, Good (p ++ v) ∧ N ≤ (p ++ v).length
+  by_contra hbounded
+  have hroot : U [] := by
+    intro N
+    by_contra hN
+    apply hbounded
+    refine ⟨N, ?_⟩
+    intro w ha hb
+    by_contra hle
+    apply hN
+    refine ⟨w, ?_, ?_⟩
+    · simpa only [List.nil_append] using
+        (show Good w from ⟨ha, hb⟩)
+    · simpa only [List.nil_append] using
+        (show N ≤ w.length by omega)
+  have hchild : ∀ p : List α, U p →
+      ∃ a ∈ alphabet, U (p ++ [a]) := by
+    intro p hp
+    by_contra hchild
+    have hb : ∀ a ∈ alphabet, ∃ N : ℕ, ∀ v : List α,
+        Good ((p ++ [a]) ++ v) →
+          ((p ++ [a]) ++ v).length ≤ N := by
+      intro a ha
+      by_contra hbound
+      have hu : U (p ++ [a]) := by
+        intro N
+        by_contra hN
+        apply hbound
+        refine ⟨N, ?_⟩
+        intro v hv
+        by_contra hle
+        apply hN
+        exact ⟨v, hv, by omega⟩
+      exact hchild ⟨a, ha, hu⟩
+    obtain ⟨B, hB⟩ := badWords_finite_bounds_aux alphabet
+      (fun a (v : List α) => ((p ++ [a]) ++ v).length)
+      (fun a v => Good ((p ++ [a]) ++ v)) hb
+    obtain ⟨v, hv, hlen⟩ := hp (B + p.length + 1)
+    cases v with
+    | nil =>
+        simp only [List.append_nil] at hlen
+        omega
+    | cons a v =>
+        have ha : a ∈ alphabet := hv.1 a (by simp)
+        have heq : p ++ a :: v = (p ++ [a]) ++ v := by
+          simp only [List.append_assoc, List.singleton_append]
+        have hupper := hB a ha v (by
+          rw [← heq]
+          exact hv)
+        rw [← heq] at hupper
+        omega
+  let S := {p : List α // U p}
+  have hnext : ∀ p : S, ∃ q : S, ∃ a : α,
+      q.val = p.val ++ [a] := by
+    intro p
+    obtain ⟨a, _, ha⟩ := hchild p.val p.property
+    exact ⟨⟨p.val ++ [a], ha⟩, a, rfl⟩
+  let next : S → S := fun p => Classical.choose (hnext p)
+  let chain : ℕ → S :=
+    Nat.rec ⟨[], hroot⟩ (fun _ p => next p)
+  have hstep : ∀ n : ℕ, ∃ a : α,
+      (chain (n + 1)).val = (chain n).val ++ [a] := by
+    intro n
+    exact Classical.choose_spec (hnext (chain n))
+  have hlength : ∀ n : ℕ, (chain n).val.length = n := by
+    intro n
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+        obtain ⟨a, ha⟩ := hstep n
+        rw [ha]
+        simp only [List.length_append, List.length_cons,
+          List.length_nil, ih]
+  have htake : ∀ j k : ℕ, j ≤ k →
+      (chain k).val.take j = (chain j).val := by
+    intro j k
+    induction k generalizing j with
+    | zero =>
+        intro hj
+        have hj0 : j = 0 := by omega
+        subst j
+        rfl
+    | succ k ih =>
+        intro hj
+        by_cases heq : j = k + 1
+        · subst j
+          simpa only [hlength] using
+            (List.take_length (chain (k + 1)).val)
+        · have hjk : j ≤ k := by omega
+          obtain ⟨a, ha⟩ := hstep k
+          rw [ha]
+          rw [badWords_take_append_aux (chain k).val [a] j
+            (by rw [hlength]; exact hjk)]
+          exact ih j hjk
+  -- CHECK: WellQuasiOrdered uses the increasing-pair sequence formulation.
+  obtain ⟨j, k, hjk, hrel⟩ :=
+    hw (fun n => decode (chain n).val)
+  obtain ⟨v, hv, _⟩ := (chain k).property 0
+  have hjlen : j ≤ (chain k).val.length := by
+    rw [hlength]
+    omega
+  have hklen : k ≤ (chain k).val.length := by
+    rw [hlength]
+  have tj : ((chain k).val ++ v).take j = (chain j).val :=
+    (badWords_take_append_aux (chain k).val v j hjlen).trans
+      (htake j k (by omega))
+  have tk : ((chain k).val ++ v).take k = (chain k).val :=
+    (badWords_take_append_aux (chain k).val v k hklen).trans
+      (htake k k (by omega))
+  have hnot := hv.2 j k hjk (by
+    simp only [List.length_append, hlength]
+    omega)
+  apply hnot
+  rw [tj, tk]
+  exact hrel
 
 /-- Leroux 2012 Corollary 5.12, plan §4. At fixed capacity and projection
 the union of the vertex sets across all production triples is finite. -/
