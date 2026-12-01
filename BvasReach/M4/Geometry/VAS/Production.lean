@@ -273,11 +273,11 @@ and the finite action alphabet then gives finite transition sets. -/
 theorem graph_finite (g : ProductionTriple A) :
     g.states.Finite ∧ g.transitions.Finite := by
   classical
-  have hb (i : Fin d) : ∃ b : ℕ, i ∈ g.bounded → ∀ q ∈ g.visited, q i ≤ b := by
+  have hb (i : Fin d) : ∃ b : ℕ, ∀ q ∈ g.visited, i ∈ g.bounded → q i ≤ b := by
     by_cases hi : i ∈ g.bounded
     · obtain ⟨b, h⟩ := pg2_coord_bound g hi
-      exact ⟨b, fun _ => h⟩
-    · exact ⟨0, fun h => (hi h).elim⟩
+      exact ⟨b, fun q hq _ => h q hq⟩
+    · exact ⟨0, fun _ _ h => (hi h).elim⟩
   let B (i : Fin d) : ℕ := Classical.choose (hb i)
   let f : ((i : Fin d) → Fin (B i + 1)) → Vertex d :=
     fun v => projectState g.bounded (fun i => (v i).val)
@@ -289,7 +289,7 @@ theorem graph_finite (g : ProductionTriple A) :
     refine Finset.mem_image.mpr ⟨v, Finset.mem_univ _, ?_⟩
     funext i
     by_cases hi : i ∈ g.bounded
-    · have hqi : q i ≤ B i := Classical.choose_spec (hb i) hi q hq
+    · have hqi : q i ≤ B i := Classical.choose_spec (hb i) q hq hi
       simp [f, projectState, v, hi, min_eq_left hqi]
     · simp [f, projectState, hi]
   letI : Fintype ↥g.states := hS.fintype
