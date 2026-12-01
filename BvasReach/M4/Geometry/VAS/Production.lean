@@ -475,7 +475,7 @@ private theorem p3_intra_zero_on_bound (g : ProductionTriple A)
   have hvis : g.capacity + (b + 1) • v ∈ g.visited :=
     p3_intra_multiple g hv (b + 1)
   have hc := hb _ hvis
-  simp only [Pi.add_apply, Pi.smul_apply, nsmul_eq_mul] at hc
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul] at hc
   by_contra hn
   have hlarge := p3_le_multiple (b + 1) (v i) hn
   omega
@@ -504,7 +504,7 @@ theorem states_antichain (g : ProductionTriple A) {s t : Vertex d}
   have hlift : q ≤ r + M • v := by
     intro i
     change q i ≤ r i + (M • v) i
-    simp only [Pi.smul_apply, nsmul_eq_mul]
+    simp only [Pi.smul_apply, smul_eq_mul]
     by_cases hi : i ∈ g.bounded
     · have h := hbounded_le i hi
       omega
@@ -770,8 +770,7 @@ theorem badWords_bounded {α β : Type*} (alphabet : List α)
         intro hj
         by_cases heq : j = k + 1
         · subst j
-          simpa only [hlength] using
-            (List.take_length (chain (k + 1)).val)
+          exact List.take_of_length_le (le_of_eq (hlength (k + 1)))
         · have hjk : j ≤ k := by omega
           obtain ⟨a, ha⟩ := hstep k
           rw [ha]
