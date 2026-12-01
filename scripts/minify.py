@@ -4,7 +4,7 @@
 Usage: python3 scripts/minify.py IN OUT
   - Indentation is halved (Lean only compares columns, and halving even columns keeps every order); a line-leading
     `· tac` becomes `·tac`, so the tactic's column stays one more than the bullet's, like the lines under it.
-    The same goes for `{ ` and `| `. A top-level command keeps its indentation if it has an odd one anywhere, or a
+    The same goes for `{ `. A top-level command keeps its indentation if it has an odd one anywhere, or a
     line aligned with an inline token of its parent line (e.g. fields under `:= { a := ...`).
   - Spaces around common operators and after commas are dropped where no new token can form: the left neighbour is an
     identifier character or a closing bracket, and the right one must not extend the operator into a Mathlib token
@@ -47,7 +47,7 @@ def chunks(lines):
         yield cur
 
 
-OPENERS = ("· ", "{ ", "| ")
+OPENERS = ("· ", "{ ")  # not `| `: `|0` would start the |x| notation
 
 
 def ind(l):
