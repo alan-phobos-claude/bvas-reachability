@@ -274,7 +274,7 @@ private theorem m46m3_output_mask_iff (x b : NVec d)
 private theorem m46m3_project_ends (r : Run A) :
     outputProjection d (natToInt r.ends) = natToInt r.dst := by
   funext i
-  change (Fin.append r.src r.dst (Fin.natAdd d i) : ℤ) = (r.dst i : ℤ)
+  change ((Fin.append r.src r.dst (Fin.natAdd d i) : ℕ) : ℤ) = ((r.dst i : ℕ) : ℤ)
   rw [Fin.append_right]
 
 /-- Leroux 2012 Corollary 6.3, plan §4. Project the relation already
