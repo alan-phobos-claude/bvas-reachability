@@ -314,8 +314,7 @@ theorem graph_incidence (g : ProductionTriple A) :
   constructor
   · refine ⟨g.capacity, ?_, rfl⟩
     refine ⟨0, ?_, ?_⟩ <;>
-      simpa only [zero_smul, add_zero] using
-        (Relation.ReflTransGen.refl : CanReach A g.capacity g.capacity)
+      (simp only [zero_smul, add_zero]; exact Relation.ReflTransGen.refl)
   · intro e he
     exact pg2_transition_fields g he
 
@@ -328,7 +327,7 @@ private theorem pg2_project_scaled (g : ProductionTriple A) (u : NVec d)
     have hbig := hb _ (hv (b + 1))
     simp only [Pi.add_apply, Pi.smul_apply] at hbig
     have hm : g.capacity i + (b + 1) * u i ≤ b := by
-      simpa only [nsmul_eq_mul] using hbig
+      simpa only [nsmul_eq_mul, Nat.cast_id] using hbig
     have hu : u i = 0 := by
       by_contra hn
       have hpos : 1 ≤ u i := by omega
