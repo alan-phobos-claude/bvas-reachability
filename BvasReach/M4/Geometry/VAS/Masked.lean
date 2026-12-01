@@ -244,7 +244,38 @@ def postComponent (A : List (ZVec d)) (x b : NVec d)
 one initial configuration and one linear component is finitely generated. -/
 theorem outputMask_fg (P : AddSubmonoid (NVec d)) (hP : P.FG) :
     (P.map (outputInclusion d)).FG := by
-  sorry
+  exact AddSubmonoid.FG.map hP (outputInclusion d)
+
+private theorem m46m3_append_output (x b p : NVec d) :
+    Fin.append x b + outputInclusion d p = Fin.append x (b + p) := by
+  change Fin.append x b + Fin.append (0 : NVec d) p = Fin.append x (b + p)
+  funext j
+  refine Fin.addCases ?_ ?_ j <;> intro i <;>
+    simp only [Pi.add_apply, Fin.append_left, Fin.append_right, Pi.zero_apply, add_zero]
+
+private theorem m46m3_output_mask_iff (x b : NVec d)
+    (P : AddSubmonoid (NVec d)) (r : Run A) :
+    r ∈ maskRuns A (Fin.append x b) (P.map (outputInclusion d)) ↔
+      r.src = x ∧ PLe P b r.dst := by
+  constructor
+  · rintro ⟨q, hq, he⟩
+    obtain ⟨p, hp, rfl⟩ := AddSubmonoid.mem_map.mp hq
+    rw [m46m3_append_output] at he
+    constructor
+    · funext i
+      simpa only [Run.ends, Fin.append_left] using congrFun he (Fin.castAdd d i)
+    · refine ⟨p, hp, ?_⟩
+      funext i
+      simpa only [Run.ends, Fin.append_right] using congrFun he (Fin.natAdd d i)
+  · rintro ⟨hs, p, hp, hd⟩
+    refine ⟨outputInclusion d p, AddSubmonoid.mem_map.mpr ⟨p, hp, rfl⟩, ?_⟩
+    rw [Run.ends, hs, hd, m46m3_append_output]
+
+private theorem m46m3_project_ends (r : Run A) :
+    outputProjection d (natToInt r.ends) = natToInt r.dst := by
+  funext i
+  change (Fin.append r.src r.dst (Fin.natAdd d i) : ℤ) = (r.dst i : ℤ)
+  rw [Fin.append_right]
 
 /-- Leroux 2012 Corollary 6.3, plan §4. Project the relation already
 restricted to `{x} × (b + P)`. -/
@@ -252,7 +283,26 @@ theorem postComponent_eq_image (A : List (ZVec d)) (x b : NVec d)
     (P : AddSubmonoid (NVec d)) :
     postComponent A x b P = outputProjection d ''
       maskedRelation A (Fin.append x b) (P.map (outputInclusion d)) := by
-  sorry
+  apply Set.ext
+  intro z
+  constructor
+  · rintro ⟨y, hy, rfl⟩
+    change CanReach A x y ∧ PLe P b y at hy
+    obtain ⟨w, marks, _, ht⟩ := (canReach_iff_executes (A := A) x y).mp hy.1
+    let r : Run A := ⟨x, y, marks, ht⟩
+    have hr : r ∈ maskRuns A (Fin.append x b) (P.map (outputInclusion d)) :=
+      (m46m3_output_mask_iff x b P r).mpr ⟨rfl, hy.2⟩
+    refine ⟨natToInt r.ends, ?_, m46m3_project_ends r⟩
+    exact ⟨r.ends, ⟨r, hr, rfl⟩, rfl⟩
+  · rintro ⟨u, hu, rfl⟩
+    rcases hu with ⟨v, hv, rfl⟩
+    rcases hv with ⟨r, hr, rfl⟩
+    obtain ⟨hs, hd⟩ := (m46m3_output_mask_iff x b P r).mp hr
+    have hc : CanReach A r.src r.dst :=
+      (canReach_iff_executes (A := A) r.src r.dst).mpr
+        ⟨r.word, r.marks, rfl, r.valid⟩
+    rw [hs] at hc
+    exact ⟨r.dst, ⟨hc, hd⟩, (m46m3_project_ends r).symm⟩
 
 /-- Leroux 2012 Corollary 6.3, plan §4. One fixed start and one linear
 component follow by the existing image theorem. -/
@@ -268,14 +318,59 @@ many translates in the natural configuration space. -/
 theorem mask_components (T : Set (NVec d)) (hT : IsSemilinearSet T) :
     ∃ (k : ℕ) (b : Fin k → NVec d) (P : Fin k → AddSubmonoid (NVec d)),
       (∀ j, (P j).FG) ∧ ∀ y, y ∈ T ↔ ∃ j, PLe (P j) (b j) y := by
-  sorry
+  classical
+  obtain ⟨C, hC, hTC⟩ := isSemilinearSet_iff.mp hT
+  let e : Fin (Fintype.card ↥C) ≃ ↥C := (Fintype.equivFin ↥C).symm
+  have pieces (i : Fin (Fintype.card ↥C)) :
+      ∃ (a : NVec d) (D : AddSubmonoid (NVec d)),
+        D.FG ∧ ∀ y, y ∈ (e i).val ↔ PLe D a y := by
+    obtain ⟨a, D, hD, hs⟩ :=
+      isLinearSet_iff_exists_fg_eq_vadd.mp (hC (e i).val (e i).property)
+    refine ⟨a, D, hD, ?_⟩
+    intro y
+    rw [hs, Set.mem_vadd_set]
+    constructor <;> rintro ⟨p, hp, he⟩ <;> exact ⟨p, hp, he.symm⟩
+  choose b P hP hb using pieces
+  refine ⟨Fintype.card ↥C, b, P, hP, ?_⟩
+  intro y
+  rw [hTC]
+  constructor
+  · intro hy
+    obtain ⟨s, hs, hys⟩ := Set.mem_sUnion.mp hy
+    let t : ↥C := ⟨s, hs⟩
+    obtain ⟨i, hi⟩ := e.surjective t
+    refine ⟨i, (hb i y).mp ?_⟩
+    rw [hi]
+    exact hys
+  · rintro ⟨i, hi⟩
+    exact Set.mem_sUnion.mpr ⟨(e i).val, (e i).property, (hb i y).mpr hi⟩
 
 /-- Leroux 2012 Corollary 6.3, plan §4. Finite unions flatten by a
 finite dependent sum of the component index types. -/
 theorem finite_union_almostSemilinear {ι : Type*} [Fintype ι] {n : ℕ}
     (S : ι → Set (ZVec n)) (hS : ∀ i, AlmostSemilinear (S i)) :
     AlmostSemilinear (⋃ i, S i) := by
-  sorry
+  classical
+  unfold AlmostSemilinear at hS
+  choose k a P hP he using hS
+  have hu : (⋃ i, S i) = ⋃ t : (Σ i : ι, Fin (k i)),
+      ({a t.1 t.2} + (P t.1 t.2 : Set (ZVec n))) := by
+    apply Set.ext
+    intro z
+    constructor
+    · intro hz
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hz
+      rw [he i] at hi
+      obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hi
+      exact Set.mem_iUnion.mpr ⟨⟨i, j⟩, hj⟩
+    · intro hz
+      obtain ⟨⟨i, j⟩, hj⟩ := Set.mem_iUnion.mp hz
+      refine Set.mem_iUnion.mpr ⟨i, ?_⟩
+      rw [he i]
+      exact Set.mem_iUnion.mpr ⟨j, hj⟩
+  rw [hu]
+  exact finite_translates (ι := Σ i : ι, Fin (k i))
+    (fun t => a t.1 t.2) (fun t => P t.1 t.2) (fun t => hP t.1 t.2)
 
 /-- Leroux 2012 Corollary 6.3, plan §4. The two union indices are an
 initial-list position and a mask-component index. Either may be empty. -/
@@ -284,6 +379,21 @@ theorem initialized_mask_union (V : VAS d) (T : Set (NVec d)) {k : ℕ}
     (hT : ∀ y, y ∈ T ↔ ∃ j, PLe (P j) (b j) y) :
     zImage (V.ReachSet ∩ T) = ⋃ i : Fin V.init.length, ⋃ j : Fin k,
       postComponent V.actions (V.init.get i) (b j) (P j) := by
-  sorry
+  apply Set.ext
+  intro z
+  constructor
+  · rintro ⟨y, ⟨hr, ht⟩, rfl⟩
+    rcases hr with ⟨x, hx, hxy⟩
+    obtain ⟨i, rfl⟩ := List.get_of_mem hx
+    obtain ⟨j, hj⟩ := (hT y).mp ht
+    refine Set.mem_iUnion.mpr ⟨i, Set.mem_iUnion.mpr ⟨j, ?_⟩⟩
+    exact ⟨y, ⟨hxy, hj⟩, rfl⟩
+  · intro hz
+    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hz
+    obtain ⟨j, hj⟩ := Set.mem_iUnion.mp hi
+    rcases hj with ⟨y, hy, rfl⟩
+    change CanReach V.actions (V.init.get i) y ∧ PLe (P j) (b j) y at hy
+    exact ⟨y, ⟨⟨V.init.get i, List.get_mem V.init i, hy.1⟩,
+      (hT y).mpr ⟨j, hy.2⟩⟩, rfl⟩
 
 end BvasReach.M4.VAS
