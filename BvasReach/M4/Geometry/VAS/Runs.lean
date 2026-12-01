@@ -133,12 +133,192 @@ def Weaves (A : List (ZVec d)) :
         w = p ++ (a :: q) ∧ Executes A (c + u) p (c + t) ∧
         Weaves A b rest t v q
 
+private theorem rwWeaveOffset {x y : NVec d} (h : x ≤ y) :
+    ∃ t : NVec d, y = x + t := by
+  refine ⟨fun i => y i - x i, ?_⟩
+  funext i
+  have hi : x i ≤ y i := h i
+  change y i = x i + (y i - x i)
+  omega
+
+private theorem rwWeaveLeAdd (x t : NVec d) : x ≤ x + t := by
+  intro i
+  change x i ≤ x i + t i
+  omega
+
+-- When both steps have action a, their offset is the same at either end.
+private theorem rwWeaveCross {c b C B t : NVec d} {a : ZVec d}
+    (h : natToInt b = natToInt c + a)
+    (H : natToInt B = natToInt C + a) :
+    C = c + t ↔ B = b + t := by
+  constructor
+  · intro hc
+    funext i
+    have h₁ : (b i : ℤ) = (c i : ℤ) + a i := congrFun h i
+    have h₂ : (B i : ℤ) = (C i : ℤ) + a i := congrFun H i
+    have h₃ : C i = c i + t i := congrFun hc i
+    change B i = b i + t i
+    omega
+  · intro hb
+    funext i
+    have h₁ : (b i : ℤ) = (c i : ℤ) + a i := congrFun h i
+    have h₂ : (B i : ℤ) = (C i : ℤ) + a i := congrFun H i
+    have h₃ : B i = b i + t i := congrFun hb i
+    change C i = c i + t i
+    omega
+
+private theorem rwWeaveHead {x b z : NVec d} {a : ZVec d}
+    {k : List (Mark d)} (h : Trace A x ((a, b) :: k) z) :
+    a ∈ A ∧ natToInt b = natToInt x + a ∧ Trace A b k z := by
+  cases h with
+  | cons ha hb ht => exact ⟨ha, hb, ht⟩
+
+private theorem rwWeaveCut (g : List (Mark d)) :
+    ∀ {k : List (Mark d)} {x z : NVec d}, Trace A x (g ++ k) z →
+      ∃ y, Trace A x g y ∧ Trace A y k z := by
+  induction g with
+  | nil =>
+    intro k x z h
+    exact ⟨x, .nil x, h⟩
+  | cons m g ih =>
+    intro k x z h
+    rcases m with ⟨a, b⟩
+    obtain ⟨ha, hb, ht⟩ := rwWeaveHead (a := a) (b := b) (k := g ++ k) h
+    obtain ⟨y, hg, hk⟩ := ih ht
+    exact ⟨y, .cons ha hb hg, hk⟩
+
+-- An executable word prefix starting at the actual source specifies not
+-- only the actions but also all the marks of that prefix.
+private theorem rwWeaveStrip {x y : NVec d} {g : List (Mark d)}
+    (hg : Trace A x g y) :
+    ∀ {z : NVec d} {l : List (Mark d)} {w : Word d}, Trace A x l z →
+      l.map Prod.fst = g.map Prod.fst ++ w →
+      ∃ k : List (Mark d), l = g ++ k ∧ k.map Prod.fst = w ∧ Trace A y k z := by
+  induction hg with
+  | nil x =>
+    intro z l w hl he
+    exact ⟨l, rfl, he, hl⟩
+  | @cons x b y a g ha hb hg ih =>
+    intro z l w hl he
+    cases l with
+    | nil => cases he
+    | cons m l =>
+      rcases m with ⟨a', b'⟩
+      change a' :: l.map Prod.fst = a :: (g.map Prod.fst ++ w) at he
+      obtain ⟨haa, he'⟩ := List.cons.inj he
+      subst a'
+      obtain ⟨_, hb', ht⟩ := rwWeaveHead hl
+      have hbb : b' = b := natToInt_injective (hb'.trans hb.symm)
+      subst b'
+      obtain ⟨k, hk, hkw, hkt⟩ := ih ht he'
+      exact ⟨k, congrArg (List.cons (a, b)) hk, hkw, hkt⟩
+
+private theorem rwWeaveFirst {m : Mark d} {l k : List (Mark d)} :
+    List.SublistForall₂ MarkLE (m :: l) k →
+      ∃ (g : List (Mark d)) (n : Mark d) (j : List (Mark d)),
+        k = g ++ (n :: j) ∧ MarkLE m n ∧ List.SublistForall₂ MarkLE l j := by
+  induction k with
+  | nil =>
+    intro h
+    cases h
+  | cons b k ih =>
+    intro h
+    cases h with
+    | cons hm ht => exact ⟨[], b, k, rfl, hm, ht⟩
+    | cons_right ht =>
+      obtain ⟨g, n, j, he, hm, hj⟩ := ih ht
+      exact ⟨b :: g, n, j, congrArg (List.cons b) he, hm, hj⟩
+
+private theorem rwWeaveSkip (g : List (Mark d)) {l k : List (Mark d)}
+    (h : List.SublistForall₂ MarkLE l k) :
+    List.SublistForall₂ MarkLE l (g ++ k) := by
+  induction g with
+  | nil => exact h
+  | cons m g ih => exact .cons_right ih
+
+private theorem rwWeaveOfEmbedding {c f : NVec d} {l : List (Mark d)}
+    (hr : Trace A c l f) :
+    ∀ {u v : NVec d} {k : List (Mark d)}, Trace A (c + u) k (f + v) →
+      List.SublistForall₂ MarkLE l k → Weaves A c l u v (k.map Prod.fst) := by
+  induction hr with
+  | nil c =>
+    intro u v k hs _
+    simp only [Weaves]
+    exact ⟨k, rfl, hs⟩
+  | @cons c b f a rest ha hb hr ih =>
+    intro u v k hs he
+    obtain ⟨g, m, ks, hk, hm, htail⟩ := rwWeaveFirst he
+    rcases m with ⟨a', b'⟩
+    change a = a' ∧ b ≤ b' at hm
+    obtain ⟨haa, hle⟩ := hm
+    subst a'
+    subst k
+    obtain ⟨C, hg, hj⟩ := rwWeaveCut g hs
+    obtain ⟨_, hb', hks⟩ := rwWeaveHead hj
+    obtain ⟨t, hbt⟩ := rwWeaveOffset hle
+    have hct : C = c + t := (rwWeaveCross hb hb').mpr hbt
+    rw [hct] at hg
+    rw [hbt] at hks
+    simp only [Weaves]
+    refine ⟨t, g.map Prod.fst, ks.map Prod.fst, ?_, ⟨g, rfl, hg⟩, ?_⟩
+    · simp only [List.map_append, List.map_cons]
+    · exact ih (u := t) (v := v) hks htail
+
+private theorem rwEmbeddingOfWeave {c f : NVec d} {l : List (Mark d)}
+    (hr : Trace A c l f) :
+    ∀ {u v : NVec d} {k : List (Mark d)}, Trace A (c + u) k (f + v) →
+      Weaves A c l u v (k.map Prod.fst) → List.SublistForall₂ MarkLE l k := by
+  induction hr with
+  | nil c =>
+    intro u v k hs hw
+    exact .nil
+  | @cons c b f a rest ha hb hr ih =>
+    intro u v k hs hw
+    simp only [Weaves] at hw
+    obtain ⟨t, p, q, hword, hp, hwq⟩ := hw
+    obtain ⟨g, hg, htr⟩ := hp
+    rw [← hg] at hword
+    obtain ⟨j, hj, hjw, hjt⟩ := rwWeaveStrip htr hs hword
+    cases j with
+    | nil => cases hjw
+    | cons m j =>
+      rcases m with ⟨a', b'⟩
+      change a' :: j.map Prod.fst = a :: q at hjw
+      obtain ⟨haa, heq⟩ := List.cons.inj hjw
+      subst a'
+      obtain ⟨_, hb', ht⟩ := rwWeaveHead hjt
+      have hbt : b' = b + t := (rwWeaveCross (t := t) hb hb').mp rfl
+      rw [hbt] at ht
+      rw [← heq] at hwq
+      have htail := ih (u := t) (v := v) ht hwq
+      have hm : MarkLE (a, b) (a, b') := by
+        refine ⟨rfl, ?_⟩
+        change b ≤ b'
+        rw [hbt]
+        exact rwWeaveLeAdd b t
+      rw [hj]
+      exact rwWeaveSkip g (.cons hm htail)
+
 /-- Leroux 2012 Lemma 4.1, plan §4. The embedding describes gaps in the
 particular larger run, including the initial and terminal gaps. -/
 theorem runLE_iff_weaves (r s : Run A) :
     RunLE r s ↔ ∃ u v, s.src = r.src + u ∧ s.dst = r.dst + v ∧
       Weaves A r.src r.marks u v s.word := by
-  sorry
+  constructor
+  · rintro ⟨hsrc, hdst, he⟩
+    obtain ⟨u, hu⟩ := rwWeaveOffset hsrc
+    obtain ⟨v, hv⟩ := rwWeaveOffset hdst
+    have hs := s.valid
+    rw [hu, hv] at hs
+    exact ⟨u, v, hu, hv, rwWeaveOfEmbedding r.valid hs he⟩
+  · rintro ⟨u, v, hu, hv, hw⟩
+    have hs := s.valid
+    rw [hu, hv] at hs
+    refine ⟨?_, ?_, rwEmbeddingOfWeave r.valid hs hw⟩
+    · rw [hu]
+      exact rwWeaveLeAdd r.src u
+    · rw [hv]
+      exact rwWeaveLeAdd r.dst v
 
 def offsetPairs (A : List (ZVec d)) (c : NVec d) : Set (ZVec (d + d)) :=
   {z | ∃ u v : NVec d, z = natToInt (Fin.append u v) ∧
@@ -181,18 +361,160 @@ def Run.period (r : Run A) : AddSubmonoid (ZVec (d + d)) :=
   r.marks.foldl (fun R p => relComp R (Transformer A p.2))
     (Transformer A r.src)
 
+private theorem r4_append_parts {x y x' y' : ZVec d}
+    (h : Fin.append x y = Fin.append x' y') : x = x' ∧ y = y' := by
+  constructor
+  · funext i
+    simpa only [Fin.append_left] using congrFun h (Fin.castAdd d i)
+  · funext i
+    simpa only [Fin.append_right] using congrFun h (Fin.natAdd d i)
+
+private theorem r4_cast_append (u v : NVec d) :
+    natToInt (Fin.append u v) = Fin.append (natToInt u) (natToInt v) := by
+  funext i
+  refine Fin.addCases (m := d) (n := d) (motive := fun j =>
+    natToInt (Fin.append u v) j = Fin.append (natToInt u) (natToInt v) j) ?_ ?_ i
+  · intro j
+    simp only [natToInt_apply, Fin.append_left]
+  · intro j
+    simp only [natToInt_apply, Fin.append_right]
+
+private theorem r4_relComp_assoc (R S T : AddSubmonoid (ZVec (d + d))) :
+    relComp (relComp R S) T = relComp R (relComp S T) := by
+  apply SetLike.ext
+  intro z
+  constructor
+  · rintro ⟨x, m, t, hz, hxm, hmt⟩
+    obtain ⟨x', y, m', h, hxy, hym⟩ := hxm
+    obtain ⟨hx, hm⟩ := r4_append_parts h
+    subst x'
+    subst m'
+    exact ⟨x, y, t, hz, hxy, ⟨y, m, t, rfl, hym, hmt⟩⟩
+  · rintro ⟨x, y, t, hz, hxy, hyt⟩
+    obtain ⟨y', m, t', h, hym, hmt⟩ := hyt
+    obtain ⟨hy, ht⟩ := r4_append_parts h
+    subst y'
+    subst t'
+    exact ⟨x, m, t, hz, ⟨x, y, m, rfl, hxy, hym⟩, hmt⟩
+
+private theorem r4_fold_push (ms : List (Mark d))
+    (R S : AddSubmonoid (ZVec (d + d))) :
+    ms.foldl (fun Q p => relComp Q (Transformer A p.2)) (relComp R S) =
+      relComp R (ms.foldl (fun Q p => relComp Q (Transformer A p.2)) S) := by
+  induction ms generalizing S with
+  | nil => rfl
+  | cons p ms ih =>
+      simp only [List.foldl_cons]
+      rw [r4_relComp_assoc]
+      exact ih (relComp S (Transformer A p.2))
+
+private theorem r4_fold_mem (ms : List (Mark d)) (c : NVec d) (z : ZVec (d + d)) :
+    z ∈ ms.foldl (fun R p => relComp R (Transformer A p.2)) (Transformer A c) ↔
+      ∃ (u v : NVec d) (w : Word d),
+        z = natToInt (Fin.append u v) ∧ Weaves A c ms u v w := by
+  induction ms generalizing c z with
+  | nil =>
+      constructor
+      · rintro ⟨u, v, hz, hr⟩
+        obtain ⟨w, hw⟩ := (canReach_iff_executes (A := A) (c + u) (c + v)).1 hr
+        exact ⟨u, v, w, hz, hw⟩
+      · rintro ⟨u, v, w, hz, hw⟩
+        exact ⟨u, v, hz, (canReach_iff_executes (A := A) (c + u) (c + v)).2 ⟨w, hw⟩⟩
+  | cons m ms ih =>
+      rcases m with ⟨a, b⟩
+      simp only [List.foldl_cons]
+      rw [r4_fold_push (A := A) ms (Transformer A c) (Transformer A b)]
+      constructor
+      · rintro ⟨x, y, s, hz, hxy, hys⟩
+        obtain ⟨u, k, huk, hr⟩ := hxy
+        obtain ⟨k', v, q, hkv, hq⟩ := (ih b (Fin.append y s)).1 hys
+        obtain ⟨hx, hy⟩ := r4_append_parts (huk.trans (r4_cast_append u k))
+        obtain ⟨hy', hs⟩ := r4_append_parts (hkv.trans (r4_cast_append k' v))
+        have hkk : k = k' := natToInt_injective (hy.symm.trans hy')
+        subst k'
+        obtain ⟨p, hp⟩ := (canReach_iff_executes (A := A) (c + u) (c + k)).1 hr
+        refine ⟨u, v, p ++ (a :: q), ?_, ⟨k, p, q, rfl, hp, hq⟩⟩
+        rw [hz, hx, hs, r4_cast_append]
+      · rintro ⟨u, v, w, hz, hw⟩
+        obtain ⟨k, p, q, _, hp, hq⟩ := hw
+        refine ⟨natToInt u, natToInt k, natToInt v, hz.trans (r4_cast_append u v), ?_, ?_⟩
+        · exact ⟨u, k, (r4_cast_append u k).symm,
+            (canReach_iff_executes (A := A) (c + u) (c + k)).2 ⟨p, hp⟩⟩
+        · exact (ih b _).2 ⟨k, v, q, (r4_cast_append k v).symm, hq⟩
+
 /-- Leroux 2012 §5 and Lemma 6.1, plan §4. Eliminating the intermediate
 offsets from a weave gives exactly the composed transformer. -/
 theorem mem_runPeriod_iff_weaves (r : Run A) (z : ZVec (d + d)) :
     z ∈ r.period ↔ ∃ (u v : NVec d) (w : Word d),
       z = natToInt (Fin.append u v) ∧ Weaves A r.src r.marks u v w := by
-  sorry
+  exact r4_fold_mem (A := A) r.marks r.src z
+
+private theorem r4_trace_append {x y : NVec d} {m : List (Mark d)}
+    (hm : Trace A x m y) :
+    ∀ {z : NVec d} {n : List (Mark d)}, Trace A y n z → Trace A x (m ++ n) z := by
+  induction hm with
+  | nil =>
+      intro z n hn
+      exact hn
+  | cons ha he hrest ih =>
+      intro z n hn
+      exact Trace.cons ha he (ih hn)
+
+private theorem r4_weave_exec {x z : NVec d} {ms : List (Mark d)}
+    (h : Trace A x ms z) :
+    ∀ (u v : NVec d) (w : Word d), Weaves A x ms u v w →
+      Executes A (x + u) w (z + v) := by
+  induction h with
+  | nil =>
+      intro u v w hw
+      exact hw
+  | @cons x y z a rest ha he hrest ih =>
+      intro u v w hw
+      obtain ⟨t, p, q, hword, hp, hq⟩ := hw
+      obtain ⟨m, hm, htr⟩ := hp
+      obtain ⟨n, hn, htr'⟩ := ih t v q hq
+      have hs : natToInt (y + t) = natToInt (x + t) + a := by
+        simp only [natToInt_add, he]
+        exact add_right_comm _ _ _
+      refine ⟨m ++ ((a, y + t) :: n), ?_, r4_trace_append htr (Trace.cons ha hs htr')⟩
+      simpa only [List.map_append, List.map_cons, hm, hn] using hword.symm
+
+private theorem r4_ends_shift (r s : Run A) (u v : NVec d)
+    (hu : s.src = r.src + u) (hv : s.dst = r.dst + v) :
+    natToInt s.ends = natToInt r.ends + natToInt (Fin.append u v) := by
+  have hp : s.ends = r.ends + Fin.append u v := by
+    change Fin.append s.src s.dst = Fin.append r.src r.dst + Fin.append u v
+    rw [hu, hv]
+    funext i
+    refine Fin.addCases (m := d) (n := d) (motive := fun j =>
+      Fin.append (r.src + u) (r.dst + v) j =
+        (Fin.append r.src r.dst + Fin.append u v) j) ?_ ?_ i
+    · intro j
+      simp only [Pi.add_apply, Fin.append_left]
+    · intro j
+      simp only [Pi.add_apply, Fin.append_right]
+  rw [hp, natToInt_add]
 
 /-- Leroux 2012 Lemma 6.1, plan §4. Periods are exactly the endpoint
 increments realized by extensions of this run. -/
 theorem mem_runPeriod_iff_extension (r : Run A) (z : ZVec (d + d)) :
     z ∈ r.period ↔ ∃ s : Run A, RunLE r s ∧
       natToInt s.ends = natToInt r.ends + z := by
-  sorry
+  rw [mem_runPeriod_iff_weaves]
+  constructor
+  · rintro ⟨u, v, w, hz, hw⟩
+    obtain ⟨marks, hword, htrace⟩ := r4_weave_exec r.valid u v w hw
+    let s : Run A := ⟨r.src + u, r.dst + v, marks, htrace⟩
+    refine ⟨s, (runLE_iff_weaves r s).2 ?_, ?_⟩
+    · refine ⟨u, v, rfl, rfl, ?_⟩
+      have hs : s.word = w := hword
+      rw [hs]
+      exact hw
+    · rw [hz]
+      exact r4_ends_shift r s u v rfl rfl
+  · rintro ⟨s, hrs, he⟩
+    obtain ⟨u, v, hu, hv, hw⟩ := (runLE_iff_weaves r s).1 hrs
+    refine ⟨u, v, s.word, ?_, hw⟩
+    exact add_left_cancel (he.symm.trans (r4_ends_shift r s u v hu hv))
 
 end BvasReach.M4.VAS
