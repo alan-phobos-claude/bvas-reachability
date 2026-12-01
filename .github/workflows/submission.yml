@@ -105,6 +105,8 @@ jobs:
           print(f"| axioms of OMA.solution | {(ax.group(2) or 'none') if ax else 'not reached'} | propext, Classical.choice, Quot.sound |")
           EOF
           cat "$GITHUB_STEP_SUMMARY"
+          # Red when the compile fails or reports errors (lint may still fail on size until large_proofs.txt has us).
+          [ "$RC" = 0 ] && ! grep -q ': error' compile.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
