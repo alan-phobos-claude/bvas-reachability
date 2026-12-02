@@ -1300,10 +1300,19 @@ private theorem b5_mem_face {n : ℕ} (R : Rows n) (J : Finset (Fin R.count))
         simp [Rows.face, he, hj] at hl ⊢ <;> linarith
     · intro l hl
       simpa [Rows.face, hl] using h l
-  · rintro ⟨hc, hz⟩ l
-    by_cases hl : l ∈ J
-    · simpa [Rows.face, hl] using hz l hl
-    · simpa [Rows.face, hl] using hc l
+  · rintro ⟨hc, hz⟩ (l : Fin R.count)
+    have hcl := hc l
+    change (if (R.IsEquation l || decide (l ∈ J)) = true then evalQ (R.normal l) y = 0
+      else evalQ (R.normal l) y ≤ 0)
+    split_ifs with h1
+    · by_cases hl : l ∈ J
+      · exact hz l hl
+      · have he : R.IsEquation l = true := by simpa [hl] using h1
+        rw [if_pos he] at hcl
+        exact hcl
+    · have he : ¬ R.IsEquation l = true := fun h => h1 (by simp [h])
+      rw [if_neg he] at hcl
+      exact hcl
 
 private theorem b5_eval_combo {n : ℕ} (u : SimpleRays n) (t : QPoint u.count)
     {y : QPoint n} (hy : ∀ i, y i = ∑ j, t j * (u.ray j i : ℚ)) (a : ZRow n) :
