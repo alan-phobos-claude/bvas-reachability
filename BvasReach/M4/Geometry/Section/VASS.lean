@@ -315,7 +315,7 @@ private theorem generated (P : NVec d → Prop) (base : P 0)
   | succ k ih =>
     have one : (Pi.single i (1 : ℕ) : NVec d) = hot i :=
       funext (Pi.single_apply i 1)
-    rw [Nat.succ_eq_add_one, Pi.single_add, one]
+    rw [Pi.single_add, one]
     exact add _ _ ih (unit i)
 
 private theorem withdraw (a b x : NVec d) (l k : NVec (d + e)) :
