@@ -152,26 +152,114 @@ def signRows {n k : ℕ} (f : Fin k → ZRow n) (b : Fin k → ℤ)
     (fun _ : Fin n => 0)
   IsEquation := fun _ => false
 
+private theorem b1_evalN_neg {n : ℕ} (a : ZRow n) (x : NPoint n) :
+    evalN (fun i => -(a i)) x = -evalN a x := by
+  simp only [evalN, neg_mul, Finset.sum_neg_distrib]
+
+private theorem b1_sign_mem {n k : ℕ} (f : Fin k → ZRow n) (b : Fin k → ℤ)
+    (σ : Fin k → Bool) (x : NPoint n) :
+    x ∈ (signRows f b σ).lattice ↔
+      ∀ j, (evalN (f j) x ≤ b j ↔ σ j = true) := by
+  have hleft (j : Fin k) :
+      evalN ((signRows f b σ).normal (Fin.castAdd n j)) x ≤
+          (signRows f b σ).bound (Fin.castAdd n j) ↔
+        (evalN (f j) x ≤ b j ↔ σ j = true) := by
+    simp only [signRows, Fin.append_left]
+    by_cases hj : σ j = true
+    · simp [hj]
+    · simp [hj, b1_evalN_neg] <;> omega
+  change (∀ l : Fin (k + n), evalN ((signRows f b σ).normal l) x ≤
+    (signRows f b σ).bound l) ↔ _
+  constructor
+  · intro hx j
+    exact (hleft j).mp (hx (Fin.castAdd n j))
+  · intro hx l
+    refine Fin.addCases (m := k) (n := n) (motive := fun t =>
+      evalN ((signRows f b σ).normal t) x ≤ (signRows f b σ).bound t)
+      (fun j => (hleft j).mpr (hx j)) ?_ l
+    intro i
+    simp only [signRows, Fin.append_right, evalN, negCoord, ite_mul,
+      zero_mul, neg_one_mul, Fintype.sum_ite_eq'] <;> omega
+
 theorem sign_cells_partition {n k : ℕ} (f : Fin k → ZRow n) (b : Fin k → ℤ) :
     Partitions Set.univ (fun σ : Fin k → Bool => (signRows f b σ).lattice) ∧
     ∀ σ : Fin k → Bool, (signRows f b σ).HasOrthant ∧
       ∀ x : NPoint n, x ∈ (signRows f b σ).lattice ↔
         ∀ j, (evalN (f j) x ≤ b j ↔ σ j = true) := by
-  sorry
+  constructor
+  · refine ⟨fun _ => Set.subset_univ _, ?_⟩
+    intro x _
+    let σ : Fin k → Bool := fun j => decide (evalN (f j) x ≤ b j)
+    refine ⟨σ, (b1_sign_mem f b σ x).mpr ?_, ?_⟩
+    · intro j
+      simp [σ]
+    · intro τ hτ
+      funext j
+      apply Bool.eq_iff_iff.mpr
+      simpa [σ] using ((b1_sign_mem f b τ x).mp hτ j).symm
+  · intro σ
+    refine ⟨?_, b1_sign_mem f b σ⟩
+    intro i
+    exact ⟨Fin.natAdd k i, by simp only [signRows, Fin.append_right]⟩
 
 theorem pull_partition {α β ι : Type*} {s : Set α} {D : ι → Set α}
     (f : β → α) (h : Partitions s D) :
     Partitions (f ⁻¹' s) (fun i => f ⁻¹' D i) := by
-  sorry
+  constructor
+  · intro i x hx
+    exact h.1 i (show f x ∈ D i from hx)
+  · intro x hx
+    exact h.2 (f x) hx
+
+private theorem b1_reindex {α ι κ : Type*} {s : Set α} {D : ι → Set α}
+    (h : Partitions s D) (e : ι ≃ κ) :
+    Partitions s (fun k => D (e.symm k)) := by
+  constructor
+  · intro k x hx
+    exact h.1 (e.symm k) hx
+  · intro x hx
+    obtain ⟨i, hi, hu⟩ := h.2 x hx
+    refine ⟨e i, ?_, ?_⟩
+    · change x ∈ D (e.symm (e i))
+      simpa only [Equiv.symm_apply_apply] using hi
+    · intro k hk
+      have hk' : e.symm k = i := hu (e.symm k) hk
+      simpa only [Equiv.apply_symm_apply] using congrArg (fun t => e t) hk'
 
 theorem join_pieces {n : ℕ} {ι : Type*} [Finite ι] {X s : Set (NPoint n)}
     {D : ι → Set (NPoint n)} (h : Partitions s D) (hd : ∀ i, HasPieces X (D i)) :
     HasPieces X s := by
-  sorry
+  classical
+  unfold HasPieces at hd
+  choose m P hpart hfit using hd
+  let Q : (Σ i : ι, Fin (m i)) → ConePiece n := fun p => P p.1 p.2
+  have hp : Partitions s (fun p => (Q p).region (Set.Ici 0)) := by
+    constructor
+    · intro p x hx
+      exact h.1 p.1 ((hpart p.1).1 p.2 hx)
+    · intro x hx
+      obtain ⟨i, hi, hui⟩ := h.2 x hx
+      obtain ⟨j, hj, huj⟩ := (hpart i).2 x hi
+      refine ⟨⟨i, j⟩, hj, ?_⟩
+      rintro ⟨i', j'⟩ hj'
+      have hi' : i' = i := hui i' ((hpart i').1 j' hj')
+      subst i'
+      rw [huj j' hj']
+  letI : Fintype ι := Fintype.ofFinite ι
+  let e := Fintype.equivFin (Σ i : ι, Fin (m i))
+  refine ⟨Fintype.card (Σ i : ι, Fin (m i)), fun k => Q (e.symm k),
+    b1_reindex hp e, ?_⟩
+  intro k
+  exact hfit (e.symm k).1 (e.symm k).2
 
 theorem one_piece {n : ℕ} {X : Set (NPoint n)} {P : ConePiece n} (h : Fits X P) :
     HasPieces X (P.region (Set.Ici 0)) := by
-  sorry
+  refine ⟨1, fun _ => P, ?_, fun _ => h⟩
+  constructor
+  · intro i x hx
+    exact hx
+  · intro x hx
+    exact ⟨0, hx, fun i _ => Subsingleton.elim i 0⟩
 
 theorem stable_sub {n M : ℕ} {X s t : Set (NPoint n)} (hs : StableOn X M s)
     (ht : t ⊆ s) : StableOn X M t := by
