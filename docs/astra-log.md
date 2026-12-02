@@ -76,3 +76,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-12-02 | high | mo-442142 b4 (tight-chain sectors, 262 lines): green on the first CI run | ~71,612 |
 | 2026-12-02 | high | mo-442142 b5 (sector rows, faces, 322 lines): 2 errors (face index typed `Fin (R.face J).count` defeats `simp`), then green | ~84,303 |
 | 2026-12-02 | high | mo-442142 b6 (real bridge, scaled patterns, 202 lines): 1 error (`add_nonneg` against a `Set.Ici` goal), then green. **mo-442142 proved**, `OMA.solution` axiom-clean | ~77,216 |
+| 2026-12-02 | high | Spin-off mo-428578 (atomic ⇒ BF for integer points of a real polyhedral cone), truth check + skeleton (`mo428578-skel`): queued 21:57, result pending | — |
