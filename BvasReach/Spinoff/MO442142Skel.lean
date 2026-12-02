@@ -1577,7 +1577,8 @@ private theorem b6_extend {n : ℕ} (P : ConePiece n) {a x : NPoint n}
   obtain ⟨r, hr, hc⟩ := ha
   refine ⟨fun j => r j + (k j : ℝ), ?_, ?_⟩
   · intro j
-    exact add_nonneg (hr j) (by positivity)
+    have h0 : (0 : ℝ) ≤ r j := Set.mem_Ici.mp (hr j)
+    exact Set.mem_Ici.mpr (add_nonneg h0 (Nat.cast_nonneg (k j)))
   · intro i
     have hi := congrArg (fun m : ℕ => (m : ℝ)) (hx i)
     simp only [Nat.cast_add, Nat.cast_sum, Nat.cast_mul] at hi
