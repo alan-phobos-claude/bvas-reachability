@@ -126,7 +126,7 @@ theorem executes_translate {x y : NVec d} {w : Word d}
   refine (executes_iff_prefixes _ _ _).2 ⟨ha, shiftEq he t, ?_⟩
   intro j hj i
   have h := hp j hj i
-  simp only [natToInt_add, Pi.add_apply, natToInt_apply] at h ⊢
+  simp only [Pi.add_apply, natToInt_apply] at h ⊢
   omega
 
 private theorem joinTrace {x y z : NVec d} {m n : List (Mark d)} (h : Trace A x m y) :
@@ -310,6 +310,7 @@ theorem mem_runPeriod_iff_extension (r : Run A) (z : ZVec (d + d)) :
     refine ⟨⟨_, _, k, ht⟩, ⟨le_self_add, le_self_add, e⟩, ?_⟩
     change natToInt (Fin.append (r.src+u) (r.dst+v)) = _
     rw [appendAdd, natToInt_add]
+    rfl
   · rintro ⟨s, ⟨hs, hd, e⟩, he⟩
     obtain ⟨u, hu⟩ := exists_add_of_le hs
     obtain ⟨v, hv⟩ := exists_add_of_le hd
