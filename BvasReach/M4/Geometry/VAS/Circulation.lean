@@ -133,7 +133,10 @@ theorem drain (g : ProductionTriple A) (n : ℕ) :
       refine ⟨fun i => k i - chip c i, funext fun i => ?_⟩
       by_cases h : i = c <;> simp [chip, h] <;> omega
     have mass : (∑ i, (chip c + l) i) = 1 + ∑ i, l i := by
-      simp [Pi.add_apply, Finset.sum_add_distrib, chip]
+      have h1 : ∑ i, chip c i = 1 := by
+        rw [Finset.sum_eq_single c (fun j _ hj => by simp [chip, hj]) (by simp)]
+        simp [chip]
+      simp only [Pi.add_apply, Finset.sum_add_distrib, h1]
     have lt : (∑ i, l i) < n := by omega
     obtain ⟨p, r, hp, splitL, balanced, skipP⟩ :=
       ih _ lt l c.val.dst b (g.graph_incidence.2 _ c.property).2.2 le_rfl (by
