@@ -61,3 +61,5 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-12-02 | high | Shrink pilot, Section/VASS (`shrink-vass`: 54.0 → 28.5 KB): 1 error (stale `Nat.succ` rewrite), then green (46785746788). Submission 604 → 582 KiB | ~64,825 |
 | 2026-12-02 | high | Shrink pilot, Asymptotic (`shrink-asym`: 56.7 → 30.2 KB): 22 errors, then 1, then 0 (46790250732). Submission 582 → 561 KiB | ~96,006 |
 | 2026-12-02 | high | Queued shrink batch 2: `shrink-trans`, `-prod`, `-circ`, `-face`, `-safe`, `-vasruns` | |
+| 2026-12-02 | high | Shrink batch 2, Circulation (`shrink-circ`: 38.3 → 20.8 KB): 1 error (a `chip` mass sum), then green (46818821847; stale audit names fixed after landing). Submission 561 → 547 KiB | ~72,523 |
+| 2026-12-02 | high | Shrink batch 2, FaceStrip (`shrink-face`: 35.0 → 18.5 KB): 4 errors (coercions, stray `rfl`), then 1, then green (46822051508). Submission 547 → 537 KiB | ~72,087 |

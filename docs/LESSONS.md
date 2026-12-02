@@ -105,6 +105,9 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `simp` on `((m : ℤ)) • v = m • v` (ℤ-vectors) produces `↑m * v` / `max … 0` casts | Use `natCast_zsmul _ _` directly. |
 | `intro_vars` (not a tactic); `t <;> exact a <|> exact b` parses `exact` as an identifier | Delete it; write `t <;> first \| exact a \| exact b`. |
 | `change (∀ b ∈ Finset.univ.image _, …)`: stuck `Fintype` instance | Name the function: `Finset.univ.image (signedRow s)`. |
+| `coneSpan (T : Set _)` / `AddSubmonoid.closure (T : Set _)` with `T` a `let`-bound `Finset`: "`T` has type `Finset …` but is expected to have type `Set ?m`" | Give the element type: `(↑T : Set (QVec d))`; same for `fun T => …` lambdas (`fun T : Finset (QVec d) => …`). |
+| `have gen : (B : Set _) ⊆ C := hB ▸ subset_coneSpan _` (`C` a cone): type mismatch `↑B ⊆ ↑C` vs `?m ⊆ ?m` | `have gen : ∀ ⦃x⦄, x ∈ (↑B : Set (QVec d)) → x ∈ C := fun x hx => by rw [← hB]; exact subset_coneSpan _ hx`. |
+| A rewrite deletes internal theorems that `scripts/Audit.lean` names: the build is green but the audit step fails | Before pushing, check every `BvasReach.*` name in Audit.lean still exists; trust only the `Run …: success` line of `just ci`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering
