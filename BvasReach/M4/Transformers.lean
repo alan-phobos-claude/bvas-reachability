@@ -231,7 +231,7 @@ private theorem decode {w : NVec (d + d + 2)} (p : Derivation (marked b) w) :
     obtain ⟨s, l, x₂, y₂, ev⟩ := parts v
     have H := ih hp c k x₁ y₁ eu
     have K := jh hq s l x₂ y₂ ev
-    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hr
+    obtain ⟨r₀, hr₀, rfl⟩ := List.mem_map.mp hr
     simp only [ew, eu, ev, cell_cast, ordinary, cell_add, add_zero, cell_eq] at e
     obtain ⟨ha, ht, hx, hy⟩ := e
     rw [sum_eq_of_cast hx]
@@ -239,17 +239,17 @@ private theorem decode {w : NVec (d + d + 2)} (p : Derivation (marked b) w) :
     · intro h
       obtain ⟨h₁, hv₁⟩ := H.1 (by omega)
       obtain ⟨h₂, hv₂⟩ := K.1 (by omega)
-      exact ⟨by simp [h₁, h₂], runBinary hr hv₁ hv₂ hy⟩
+      exact ⟨by simp [h₁, h₂], runBinary hr₀ hv₁ hv₂ hy⟩
     · intro h
       by_cases hm : c + k = 1
       · obtain ⟨C, hC⟩ := H.2 hm
         obtain ⟨h₂, q', hq'⟩ := K.1 (by omega)
         rw [h₂, add_zero]
-        exact ⟨.left r hr C q' hy, hC, hq'⟩
+        exact ⟨.left r₀ hr₀ C q' hy, hC, hq'⟩
       · obtain ⟨h₁, p', hp'⟩ := H.1 (by omega)
         obtain ⟨C, hC⟩ := K.2 (by omega)
         rw [h₁, zero_add]
-        exact ⟨.right r hr p' C hy, hp', hC⟩
+        exact ⟨.right r₀ hr₀ p' C hy, hp', hC⟩
 
 private theorem marked_context (b : Bvas d) (x y : NVec d) :
     Seen b 1 0 x y ↔ ContextReach b x y := by
@@ -384,6 +384,7 @@ private theorem viaRoot (ρ : IRun b) {P : AddSubmonoid (ZVec d)}
     have ev : s.tgt = ρ.tgt + v := hv
     refine ⟨toZ u, (root _).mpr ⟨⟨k, hk⟩, hm, gain_eq.mpr eu⟩, u, v, ?_, ?_⟩
     · rw [← gain_eq.mpr ev]
+      rfl
     · rw [← eu, ← ev]
       exact contextReach_iff_context.mpr ⟨C, C.sideIn_of_leavesIn_plug _ hp⟩
   · rintro ⟨a, ha, u, v, ep, hc⟩
@@ -393,7 +394,7 @@ private theorem viaRoot (ρ : IRun b) {P : AddSubmonoid (ZVec d)}
     obtain ⟨C, hC⟩ := contextReach_iff_context.mp hc
     let s : IRun b := ⟨⟨_, C.plug p⟩, C.leavesIn_plug hC p hk⟩
     have sub : Subrun (⟨_, p⟩ : Run b) s.val := ⟨C, rfl⟩
-    exact ⟨s, runEmb_of_subrun (runEmb_of_rootMatch hm) sub (le_self_add _ _),
+    exact ⟨s, runEmb_of_subrun (runEmb_of_rootMatch hm) sub (le_self_add),
       ev.trans (gain_eq.mpr rfl)⟩
 
 private theorem unaryGain {x y X Y r : ZVec d} (h : y = x + r) (k : Y = X + r) :
@@ -430,10 +431,13 @@ private theorem periodsDef (r : IRun b) : AsymptoticallyDefinable (runPeriods r)
     · intro ha
       obtain ⟨u, q, hq, he, rfl⟩ := realized t ha
       exact ⟨⟨⟨y + u, .unary r hr q (unary_raise_eq hy u)⟩, hq⟩,
-        .unary (le_self_add _ _) he, gain_eq.mpr rfl⟩
+        .unary (le_self_add) he, gain_eq.mpr rfl⟩
     · rintro ⟨⟨s, hs⟩, hm, ha⟩
       cases hm with
-      | unary ht he => exact ⟨⟨⟨_, _⟩, hs⟩, he, ha.trans (unaryGain hy (by assumption))⟩
+      | unary ht he =>
+        refine ⟨⟨⟨_, _⟩, ?_⟩, he, ?_⟩
+        · exact hs
+        · exact ha.trans (unaryGain hy (by assumption))
   | @binary x y z r hr p q hz ih jh =>
     intro h
     obtain ⟨hp, hq⟩ := (leavesIn_append _ p.src q.src).mp h
@@ -448,7 +452,7 @@ private theorem periodsDef (r : IRun b) : AsymptoticallyDefinable (runPeriods r)
       obtain ⟨u, p', hp', he, rfl⟩ := realized s h₁
       obtain ⟨v, q', hq', hf, rfl⟩ := realized t h₂
       exact ⟨⟨⟨z + (u + v), .binary r hr p' q' (binary_raise_eq hz u v)⟩,
-        (leavesIn_append _ _ _).mpr ⟨hp', hq'⟩⟩, .binary (le_self_add _ _) he hf,
+        (leavesIn_append _ _ _).mpr ⟨hp', hq'⟩⟩, .binary (le_self_add) he hf,
         (toZ_add u v).symm.trans (gain_eq.mpr rfl)⟩
     · rintro ⟨⟨w, hw⟩, hm, ha⟩
       cases hm with
