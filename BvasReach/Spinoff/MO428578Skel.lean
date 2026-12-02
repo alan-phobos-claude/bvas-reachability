@@ -108,7 +108,8 @@ lemma int_length_bound (a : Fin m → Fin n → ℝ) (q : Fin n → ℤ)
     change (1 : ℤ) ≤ ∑ j, q j * x j
     omega
   have hb := length_mul_le (intDot q) 1 l hc
-  simpa only [hs, mul_one] using hb
+  rw [hs, mul_one] at hb
+  exact hb
 
 lemma bf_of_int_grade (a : Fin m → Fin n → ℝ) (q : Fin n → ℤ)
     (hq : ∀ z ∈ H a, z ≠ 0 → 0 < ∑ j, q j * z j) :
@@ -152,7 +153,7 @@ lemma gap_on_pattern (a : Fin m → Fin n → ℝ)
   intro x hx hxs
   have hxH := (mem_H_iff a x).1 hx.1
   by_contra hlt
-  push_neg at hlt
+  rw [not_le] at hlt
   have hxrow : ∀ i, realDot (a i) x ≤ rowMass a x := by
     intro i
     have hm : rowMass a x = ∑ k, realDot (a k) x := rfl
