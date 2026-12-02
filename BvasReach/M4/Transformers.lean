@@ -49,42 +49,42 @@ private theorem tag_cast (a t : ℕ) (u : NVec d) :
   refine Fin.cases rfl (fun j => ?_) i
   exact Fin.cases rfl (fun _ => rfl) j
 
-private abbrev cell {α : Type*} (a t : α) (x y : Fin d → α) :=
+private abbrev mcell {α : Type*} (a t : α) (x y : Fin d → α) :=
   tag a t (Fin.append x y)
 
 private theorem parts (v : NVec (d + d + 2)) :
-    ∃ (a t : ℕ) (x y : NVec d), v = cell a t x y := by
+    ∃ (a t : ℕ) (x y : NVec d), v = mcell a t x y := by
   obtain ⟨x, y, h⟩ := splitPair (m := d) (n := d) (Fin.tail (Fin.tail v))
-  exact ⟨v 0, (Fin.tail v) 0, x, y, by simp only [cell, tag, ← h, Fin.cons_self_tail]⟩
+  exact ⟨v 0, (Fin.tail v) 0, x, y, by simp only [mcell, tag, ← h, Fin.cons_self_tail]⟩
 
 private theorem cell_eq {α : Type*} {a t s k : α} {x y u v : Fin d → α} :
-    cell a t x y = cell s k u v ↔ a = s ∧ t = k ∧ x = u ∧ y = v := by
-  simp only [cell, tag, Fin.cons_inj, pair_eq]
+    mcell a t x y = mcell s k u v ↔ a = s ∧ t = k ∧ x = u ∧ y = v := by
+  simp only [mcell, tag, Fin.cons_inj, pair_eq]
 
 private theorem cell_cast (a t : ℕ) (x y : NVec d) :
-    toZ (cell a t x y) = cell (a : ℤ) (t : ℤ) (toZ x) (toZ y) := by
-  simp only [cell, tag_cast, pair_cast]
+    toZ (mcell a t x y) = mcell (a : ℤ) (t : ℤ) (toZ x) (toZ y) := by
+  simp only [mcell, tag_cast, pair_cast]
 
 private theorem cell_add {α : Type*} [Add α] (a t s k : α) (x y u v : Fin d → α) :
-    cell a t x y + cell s k u v = cell (a + s) (t + k) (x + u) (y + v) := by
-  simp only [cell, tag_add, pair_add]
+    mcell a t x y + mcell s k u v = mcell (a + s) (t + k) (x + u) (y + v) := by
+  simp only [mcell, tag_add, pair_add]
 
 private theorem castZero : toZ (0 : NVec d) = 0 := rfl
 
-private def ordinary (r : ZVec d) := cell 0 0 0 r
+private def ordinary (r : ZVec d) := mcell 0 0 0 r
 
 -- Spend the first token to grow; spend the second to reset.
 private def moves (d : ℕ) : List (ℤ × NVec d) :=
   (1, 0) :: List.ofFn fun i : Fin d => (-1, Pi.single i 1)
 
-private def move (p : ℤ × NVec d) := cell p.1 (-p.1) (toZ p.2) (toZ p.2)
+private def move (p : ℤ × NVec d) := mcell p.1 (-p.1) (toZ p.2) (toZ p.2)
 
 private def marked (b : Bvas d) : Bvas (d + d + 2) :=
-  Bvas.mk (cell 1 0 (0 : ZVec d) 0 :: b.1.map ordinary)
+  Bvas.mk (mcell 1 0 (0 : ZVec d) 0 :: b.1.map ordinary)
     (b.unaryRules.map ordinary ++ (moves d).map move) (b.binaryRules.map ordinary)
 
 private abbrev Seen (b : Bvas d) (a t : ℕ) (x y : NVec d) :=
-  cell a t x y ∈ ReachSet (marked b)
+  mcell a t x y ∈ ReachSet (marked b)
 
 private theorem runUnary {v w : NVec d} {r : ZVec d} (hr : r ∈ b.unaryRules)
     (hv : v ∈ ReachSet b) (e : toZ w = toZ v + r) : w ∈ ReachSet b := by
@@ -177,7 +177,7 @@ private theorem sum_eq_of_cast {x y z : NVec d} (h : toZ x = toZ y + toZ z) :
 
 private theorem decode {w : NVec (d + d + 2)} (p : Derivation (marked b) w) :
     LeavesIn (Initial (marked b)) p.src →
-      ∀ a t x y, w = cell a t x y → Reads b (a + t) x y := by
+      ∀ a t x y, w = mcell a t x y → Reads b (a + t) x y := by
   induction p with
   | leaf w =>
     intro hp a t x y ew
