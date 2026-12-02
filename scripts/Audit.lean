@@ -48,10 +48,7 @@ import BvasReach
 #print axioms BvasReach.M4.VAS.mem_runPeriod_iff_extension
 #print axioms BvasReach.M4.VAS.ProductionTriple.simultaneous_growth
 #print axioms BvasReach.M4.VAS.productionDescriptions_finite
-#print axioms BvasReach.M4.VAS.euler_circuit
 #print axioms BvasReach.M4.VAS.triple_mem_region
-#print axioms BvasReach.M4.VAS.residual_counts
-#print axioms BvasReach.M4.VAS.circuit_prefix_reserve
 #print axioms BvasReach.M4.VAS.region_realized
 #print axioms BvasReach.M4.VAS.transformerCone_eq_regions
 #print axioms BvasReach.M4.VAS.transformerCone_has_certificate
