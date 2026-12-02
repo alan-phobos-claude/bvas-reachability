@@ -38,7 +38,8 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 
 ## Lean 4 v4.33.1 / Mathlib `0df444a` gotchas
 
-- **Indices of a structure built from another (2026-12-02, mo-442142):** after `intro l` on a goal about `(R.child c p).lattice`, `l : Fin (R.child c p).count`, not `Fin R.count`. They are defeq, but `simp` and `rw` then fail to use hypotheses like `hl : l = p.1.val` or a lemma stated over `Fin R.count`. Pin the type at the binder: `rintro (l : Fin R.count)` or `funext fun (l : Fin R.count) => ?_`, and rewrite with an explicit `funext fun i => lemma …` equation instead of `simpa only [lemma]`.
+- **Indices of a structure built from another (2026-12-02, mo-442142):** after `intro l` on a goal about `(R.child c p).lattice`, `l : Fin (R.child c p).count`, not `Fin R.count`. They are defeq, but `simp` and `rw` then fail to use hypotheses like `hl : l = p.1.val` or a lemma stated over `Fin R.count`. Pin the type at the binder: `rintro (l : Fin R.count)` or `funext fun (l : Fin R.count) => ?_`, and rewrite with an explicit `funext fun i => lemma …` equation instead of `simpa only [lemma]`. The same applies to a derived structure whose flag is a `Bool` expression (`Rows.face`: `R.IsEquation j || decide (j ∈ J)`): pin the binder, `change` the goal to the unfolded `if`, then `split_ifs` and use `if_pos`/`if_neg` on the hypothesis rather than `simpa [face, hl]`.
+- **`Set.Ici` goals (2026-12-02):** `x ∈ Set.Ici 0` does not unify with `0 ≤ ?m` inside `add_nonneg (hr j) …` (Lean fails to find `Zero ?m`). Unfold with `Set.mem_Ici.mp`/`.mpr` first.
 - An `AddSubmonoid` field `add_mem' := (h).2` fails when `h.2 : ∀ ⦃p q⦄, …`: Lean's implicit lambda introduces `a b` first. Write `add_mem' := fun ha hb => h.2 ha hb`. Give new skeleton files `noncomputable section` up front: a `def` that uses a `noncomputable def` (e.g. a `Finset.filter` built with `classical`) otherwise fails to compile.
 
 | Symptom | Fix |
