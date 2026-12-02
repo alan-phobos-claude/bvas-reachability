@@ -420,7 +420,9 @@ private theorem closureFG {C : RatCone d} (h : RatDefinableCone C) : C.topologic
   have memK (s : ↥A → Bool) (x : QVec d) :
       x ∈ K s ↔ ∀ i, 0 ≤ dotQ (signedRow s i) x := by
     change (∀ b ∈ Finset.univ.image (signedRow s), 0 ≤ dotQ b x) ↔ _
-    simp
+    refine ⟨fun h i => h _ (Finset.mem_image_of_mem _ (Finset.mem_univ i)), fun h b hb => ?_⟩
+    obtain ⟨i, -, rfl⟩ := Finset.mem_image.1 hb
+    exact h i
   have fg (s : ↥A → Bool) : (K s).FG := weakFG _
   choose G hG using fg
   have inside (s) (x : QVec d) (hx : cell s x) : x ∈ K s := by
