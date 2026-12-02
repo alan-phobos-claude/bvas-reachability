@@ -73,7 +73,7 @@ private theorem safePaths (V : WSVAS d) (a : NVec d)
     apply hnone
     refine ⟨n • p, P.nsmul_mem hp n, ?_⟩
     rintro y ⟨q, hq, ⟨path⟩⟩
-    have hq' : natToInt q ∈ f.mrange := by rw [hf]; exact hq
+    have hq' : natToInt q ∈ AddMonoidHom.mrange f := by rw [hf]; exact hq
     obtain ⟨u, hu⟩ := hq'
     by_contra hout
     refine hn ⟨u, ⟨_, _, path⟩, ?_, hout⟩
@@ -161,7 +161,7 @@ private def linearAlphabet {k : ℕ} (a : NVec d) (f : NVec k →+ NVec d) : WSV
   Transition := NVec k
   le := (· ≤ ·)
   refl := fun _ => le_rfl
-  trans := fun h k => le_trans h k
+  trans := fun _ _ _ h k => le_trans h k
   wqo := wellQuasiOrdered_le
   action u := natToInt (a + f u)
   action_mono := by
@@ -180,7 +180,7 @@ private def runAlphabet (b : Bvas d) : WSVAS d where
   Transition := IRun b
   le := IRunEmb
   refl := irunEmb_refl
-  trans := fun h k => irunEmb_trans h k
+  trans := fun _ _ _ h k => irunEmb_trans h k
   wqo := irunEmb_wqo
   action r := toZ r.tgt
   action_mono := by
@@ -193,6 +193,18 @@ private def runAlphabet (b : Bvas d) : WSVAS d where
     obtain ⟨w, hu, hv, e, _⟩ := irun_amalgamation h k
     exact ⟨w, hu, hv, e⟩
 
+private def simAlphabet (b : Bvas d) {I : Type} (a : I → NVec d) (k : I → ℕ)
+    (D : ∀ i, NVec (k i) →+ NVec d) : UnaryRule b ⊕ BinaryRule b ⊕ (BinaryRule b × I) → WSVAS d
+  | .inl _ => linearAlphabet 0 (0 : NVec 0 →+ NVec d)
+  | .inr (.inl _) => runAlphabet b
+  | .inr (.inr (_, i)) => linearAlphabet (a i) (D i)
+
+private def simOffset (b : Bvas d) {I : Type} :
+    UnaryRule b ⊕ BinaryRule b ⊕ (BinaryRule b × I) → ZVec d
+  | .inl r => r.val
+  | .inr (.inl r) => r.val
+  | .inr (.inr (r, _)) => r.val
+
 private def sideMove (b : Bvas d) (I : Set (NVec d)) (x y : NVec d) : Prop :=
   (∃ r ∈ b.unaryRules, toZ y = toZ x + r) ∨
     ∃ r ∈ b.binaryRules, ∃ z ∈ I, toZ y = toZ x + (toZ z + r)
@@ -204,16 +216,7 @@ private theorem simulation (b : Bvas d) {A : Set (NVec d)} (hA : IsSemilinearSet
     ∃ V, Simulates V b (A ∪ ReachSet b) := by
   obtain ⟨I, hI, a, k, D, desc⟩ := charts hA
   letI : Finite I := hI
-  let K := UnaryRule b ⊕ BinaryRule b ⊕ (BinaryRule b × I)
-  let F : K → WSVAS d
-    | .inl _ => linearAlphabet 0 (0 : NVec 0 →+ NVec d)
-    | .inr (.inl _) => runAlphabet b
-    | .inr (.inr (_,i)) => linearAlphabet (a i) (D i)
-  let c : K → ZVec d
-    | .inl r => r.val
-    | .inr (.inl r) => r.val
-    | .inr (.inr (r,_)) => r.val
-  refine ⟨bundle F c, fun x y => ⟨?_, ?_⟩⟩
+  refine ⟨bundle (simAlphabet b a k D) (simOffset b), fun x y => ⟨?_, ?_⟩⟩
   · rintro (⟨r, hr, h⟩ | ⟨r, hr, z, hz, h⟩)
     · refine ⟨⟨.inl ⟨r,hr⟩, (0 : NVec 0)⟩, ?_⟩
       change toZ y = toZ x + (natToInt (0 + 0 : NVec d) + r)
@@ -243,7 +246,8 @@ private theorem paths_one (sim : Simulates V b I) (a : NVec d) (P : AddSubmonoid
       apply ih
       rcases (sim _ _).2 ⟨t, ht⟩ with ⟨r, hr, h⟩ | ⟨r, hr, z, hz, h⟩
       · exact ⟨.unary r hr ρ h, hρ⟩
-      · exact ⟨.binary r hr ρ (.leaf z) (by simpa only [add_assoc] using h),
+      · have h' : toZ _ = toZ _ + toZ z + r := by simpa only [add_assoc] using h
+        exact ⟨.binary r hr ρ (.leaf z) h',
           (oneSource_append X I ρ.src [z]).2
             (Or.inl ⟨hρ, (leavesIn_singleton I z).2 hz⟩)⟩
   rintro y ⟨q, hq, ⟨p⟩⟩
