@@ -246,8 +246,7 @@ private theorem paths_one (sim : Simulates V b I) (a : NVec d) (P : AddSubmonoid
       apply ih
       rcases (sim _ _).2 ⟨t, ht⟩ with ⟨r, hr, h⟩ | ⟨r, hr, z, hz, h⟩
       · exact ⟨.unary r hr ρ h, hρ⟩
-      · have h' : toZ _ = toZ _ + toZ z + r := by simpa only [add_assoc] using h
-        exact ⟨.binary r hr ρ (.leaf z) h',
+      · exact ⟨.binary r hr ρ (.leaf z) (h.trans (add_assoc _ _ _).symm),
           (oneSource_append X I ρ.src [z]).2
             (Or.inl ⟨hρ, (leavesIn_singleton I z).2 hz⟩)⟩
   rintro y ⟨q, hq, ⟨p⟩⟩
