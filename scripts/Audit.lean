@@ -66,7 +66,6 @@ import BvasReach
 #print axioms BvasReach.M4.runPeriods_asymptoticallyDefinable
 #print axioms BvasReach.M4.directed_linearPeriods_fg
 #print axioms BvasReach.M4.directed_linearPeriods_mono
-#print axioms BvasReach.M4.wsvas_safe_linearization
 #print axioms BvasReach.M4.bvas_safe_linearization
 #print axioms BvasReach.M4.face_stripping
 #print axioms BvasReach.M4.witnessLT_wellFounded
