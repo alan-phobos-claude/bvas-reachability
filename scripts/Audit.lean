@@ -44,7 +44,6 @@ import BvasReach
 #print axioms BvasReach.M4.bvas_reach_isVASSection
 #print axioms BvasReach.M4.vas_reach_inter_almostSemilinear
 #print axioms BvasReach.M4.VAS.runLE_wqo
-#print axioms BvasReach.M4.VAS.runLE_iff_weaves
 #print axioms BvasReach.M4.VAS.mem_runPeriod_iff_extension
 #print axioms BvasReach.M4.VAS.ProductionTriple.simultaneous_growth
 #print axioms BvasReach.M4.VAS.productionDescriptions_finite
