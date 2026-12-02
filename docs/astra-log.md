@@ -70,3 +70,6 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-12-02 | high | Spin-off mo-442142, normal form (`mo442142-nf`, `semilinear_cell_periodic`, 313 lines in the ops repo's `spinoffs/mo-442142/NormalForm.lean`): green on the first CI run (46917056349, via a throwaway branch here, deleted) | ~143,264 |
 | 2026-12-02 | high | Spin-off mo-442142, skeleton (`mo442142-skel`): no Lean; Astra could not fetch the statement file and gave only plans for two readings. We fetched it (sparse git clone), so the brief was re-queued as `mo442142-skel2` with the file inlined and Reading B (at most n independent rays per piece) fixed | ~46,979 |
 | 2026-12-02 | high | Spin-off mo-442142, skeleton (`mo442142-skel2`): **0 errors on the first CI run** (46924280381); reverse direction and assembly proved, 13 sorries left in 6 batches. Queued `mo442142-b1`…`b6` | ~59,859 |
+| 2026-12-02 | high | mo-442142 b1 (sign cells, partitions): green on the first CI run (46927402566) | ~52,938 |
+| 2026-12-02 | high | mo-442142 b2 (slicing, 293 lines): 4 errors (defeq `Fin` index types defeat `simp`), then green | ~56,596 |
+| 2026-12-02 | high | mo-442142 b3 (peeling, 220 lines): green on the first CI run | ~66,373 |
