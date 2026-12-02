@@ -92,18 +92,22 @@ private def weakCone (E : Finset (QVec d)) : RatCone d where
   carrier := {x | ∀ a ∈ E, 0 ≤ dotQ a x}
   zero_mem' := by simp [dotQ_zero_right]
   add_mem' := fun hx hy a ha => (dotAdd a _ _).symm ▸ add_nonneg (hx a ha) (hy a ha)
-  smul_mem := fun t x ht hx a ha =>
-    (dotQ_smul_right t a x).symm ▸ mul_nonneg ht (hx a ha)
+  smul_mem := fun {t x} ht hx a ha => by
+    show 0 ≤ dotQ a (t • x)
+    rw [dotQ_smul_right]
+    exact mul_nonneg ht (hx a ha)
 
 private theorem weakFG (E : Finset (QVec d)) : (weakCone E).FG :=
-  (fgCone_iff_finite_halfspaces _).2 (clear_halfspace_denominators E)
+  (fgCone_iff_finite_halfspaces _).2 (by
+    obtain ⟨F, hF⟩ := clear_halfspace_denominators E
+    exact ⟨F, hF⟩)
 
 private def eps (n : ℕ) : ℚ := (((n+1 : ℕ) : ℚ))⁻¹
 
 private theorem eps_pos (n : ℕ) : 0 < eps n := by unfold eps; positivity
 
 private theorem eps_limit : Tendsto eps atTop (nhds 0) := by
-  simpa [eps, one_div] using (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℚ))
+  exact (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℚ)).congr fun n => by simp [eps, one_div]
 
 private theorem rayClosure {S : Set (QVec d)} {x y : QVec d}
     (h : ∀ n, x + eps n • y ∈ S) : x ∈ closure S := by
@@ -211,9 +215,10 @@ private theorem projectCell {A : Finset (QVec (d+e))} (s : ↥A → Bool) :
     intro x
     apply forall_congr'
     intro i
-    change 0 ≤ _ + dotQ (v i) (Fin.append x y) ↔ dotQ (L i) x ≤ dotQ (R i) _
+    change 0 ≤ _ + dotQ (v i) (Fin.append x y) ↔
+      dotQ (-(fun j => v i (Fin.castAdd e j))) x ≤ dotQ (R i) _
     rw [dotSplit, dotQ_cons, show tail (R i) = (fun j => v i (Fin.natAdd d j)) from rfl,
-      show R i 0 = bias (s i) from rfl, L, dotQ_neg_left]
+      show R i 0 = bias (s i) from rfl, dotQ_neg_left]
     constructor <;> intro h <;> linarith
   have cert : (∀ᶠ n in atTop, ∃ x, ∀ i, row n x i) ↔
       ∀ b ∈ E, cut (b 0) (dotQ (tail b) y) := by
@@ -226,7 +231,6 @@ private theorem projectCell {A : Finset (QVec (d+e))} (s : ↥A → Bool) :
     exact H.mono fun n hn => ⟨x, hn⟩
   · intro h
     obtain ⟨n, x, hx⟩ := h.exists
-    intro_vars
     exact ⟨x, fun i => by
       have hi := hx i
       have ht := eps_pos n
@@ -314,12 +318,14 @@ theorem asymptoticallyDefinable_sup {P Q : AddSubmonoid (ZVec d)}
     obtain ⟨p, hp, q, hq, rfl⟩ := AddSubmonoid.mem_sup.mp hz
     have ht : 0 ≤ (n : ℚ)⁻¹ := by positivity
     refine ⟨_, (coneOf P).smul_mem ht (zToQ_mem_coneOf hp), ?_⟩
-    simpa only [map_add, smul_add, add_sub_cancel_left] using
-      (show (n : ℚ)⁻¹ • zToQ q ∈ coneOf Q from (coneOf Q).smul_mem ht (zToQ_mem_coneOf hq))
+    have hq' := (coneOf Q).smul_mem ht (zToQ_mem_coneOf hq)
+    simp only [map_add, smul_add, add_sub_cancel_left]
+    exact hq'
   · rintro ⟨x, hx, hd⟩
-    have h := (coneOf (P ⊔ Q)).add_mem (coneOf_mono (P := P) le_sup_left hx)
-      (coneOf_mono (P := Q) le_sup_right hd)
-    simpa only [add_sub_cancel] using h
+    have h := (coneOf (P ⊔ Q)).add_mem (coneOf_mono (le_sup_left : P ≤ P ⊔ Q) hx)
+      (coneOf_mono (le_sup_right : Q ≤ P ⊔ Q) hd)
+    rw [add_sub_cancel] at h
+    exact h
 
 private theorem partsExt {α : Type*} {u v : Fin (d+e) → α}
     (hl : ∀ i, u (Fin.castAdd e i) = v (Fin.castAdd e i))
@@ -378,11 +384,14 @@ theorem asymptoticallyDefinable_map {P : AddSubmonoid (ZVec d)}
   let G := (f.comp (coords (Fin.castAdd e)) - coords (Fin.natAdd d)).ker
   let R := latticeConeIntersection G (weakCone ∅)
   have graph (x : ZVec d) (y : ZVec e) : Fin.append x y ∈ R ↔ f x = y := by
-    change (f (fun i => Fin.append x y (Fin.castAdd e i)) -
-      (fun i => Fin.append x y (Fin.natAdd d i)) = 0 ∧
-      (∀ a ∈ (∅ : Finset (QVec (d+e))), 0 ≤ dotQ a (zToQ (Fin.append x y)))) ↔ _
-    simp only [Fin.append_left, Fin.append_right, sub_eq_zero]
-    simp
+    have h0 : zToQ (Fin.append x y) ∈ weakCone ∅ := by
+      show ∀ a ∈ (∅ : Finset (QVec (d+e))), 0 ≤ dotQ a (zToQ (Fin.append x y))
+      simp
+    rw [mem_latticeConeIntersection, and_iff_left h0, AddMonoidHom.mem_ker,
+      AddMonoidHom.sub_apply, sub_eq_zero]
+    change f (fun i => Fin.append x y (Fin.castAdd e i)) =
+      (fun i => Fin.append x y (Fin.natAdd d i)) ↔ _
+    simp only [Fin.append_left, Fin.append_right]
   apply asymptoticallyDefinable_relImage P R _ hP
     (fgFormula (coneOf_fg (group_inter_fgCone_fg G (weakFG ∅))))
   intro y
@@ -398,7 +407,8 @@ theorem asymptoticallyDefinable_restrict {P : AddSubmonoid (ZVec d)}
     refine le_antisymm (coneOf_le_of_mem M C fun _ h => h) ?_
     intro x hx
     obtain ⟨n, hn, z, hz⟩ := integer_multiple x
-    exact (mem_coneOf_iff M x).2 ⟨n, hn, z, hz.symm ▸ C.smul_mem (by positivity) hx, hz.symm⟩
+    have hzC : zToQ z ∈ C := by rw [hz]; exact C.smul_mem (by positivity) hx
+    exact (mem_coneOf_iff M x).2 ⟨n, hn, z, hzC, hz.symm⟩
   change RatDefinableCone (coneOf M)
   rw [he]
   exact fgFormula hC
@@ -409,7 +419,7 @@ private theorem closureFG {C : RatCone d} (h : RatDefinableCone C) : C.topologic
   let K (s : ↥A → Bool) := weakCone (Finset.univ.image (signedRow s))
   have memK (s : ↥A → Bool) (x : QVec d) :
       x ∈ K s ↔ ∀ i, 0 ≤ dotQ (signedRow s i) x := by
-    change (∀ b ∈ Finset.univ.image _, 0 ≤ dotQ b x) ↔ _
+    change (∀ b ∈ Finset.univ.image (signedRow s), 0 ≤ dotQ b x) ↔ _
     simp
   have fg (s : ↥A → Bool) : (K s).FG := weakFG _
   choose G hG using fg
@@ -418,7 +428,7 @@ private theorem closureFG {C : RatCone d} (h : RatDefinableCone C) : C.topologic
     intro i
     have hi := hx i
     unfold cut at hi
-    split at hi <;> exact le_of_lt hi <|> exact hi
+    split at hi <;> first | exact le_of_lt hi | exact hi
   have limit (s) (hs : s ∈ B) : K s ≤ C.topologicalClosure := by
     obtain ⟨y, hy⟩ := inhabited s hs
     intro x hx
@@ -460,8 +470,8 @@ private theorem pieceForm (b : QVec d) {V : Set (QVec d)} (hV : HasConeFormula V
   have pos : HasConeFormula {u : QVec 1 | 0 < u 0} := by
     refine ⟨.neg (.half (fun _ => -1)), fun u => ?_⟩
     simp [ConeFormula.Holds, dotQ, Fin.sum_univ_one]
-  apply projectAnd (leftPair d pos) (pullPair hV (fun (u : QVec 1) x => x - u 0 • b)
-    (fun a => Fin.append (fun _ : Fin 1 => -dotQ a b) a) ?_)
+  refine projectAnd (leftPair d pos) (pullPair hV (fun (u : QVec 1) x => x - u 0 • b)
+    (fun a => Fin.append (fun _ : Fin 1 => -dotQ a b) a) ?_) ?_
   · intro a u x
     rw [dotPair, dotSub, dotQ_smul_right]
     simp only [dotQ, Fin.sum_univ_one]
@@ -488,7 +498,8 @@ theorem almostSemilinear_periodic_asymptoticallyDefinable
   obtain ⟨k, a, D, hD, hP⟩ := h
   have pieces z : z ∈ P ↔ ∃ i, ∃ q ∈ D i, a i + q = z := by
     change z ∈ (P : Set _) ↔ _
-    simp only [hP, Set.mem_iUnion, Set.mem_add, Set.mem_singleton_iff, exists_eq_left]
+    simp only [hP, Set.mem_iUnion, Set.mem_add, Set.mem_singleton_iff, exists_eq_left,
+      SetLike.mem_coe]
   let S (i : Fin k) := {x : QVec d | ∃ t : ℚ, 0 < t ∧ x - t • zToQ (a i) ∈ coneOf (D i)}
   have cert i : HasConeFormula (S i) := pieceForm _ (hD i)
   apply formulaCongr (someForm Finset.univ S cert)
@@ -506,7 +517,8 @@ theorem almostSemilinear_periodic_asymptoticallyDefinable
       ((coneOf (D i)).smul_mem (inv_pos.mpr ht).le hv)
     have hx := (coneOf P).smul_mem ht.le h
     simp only [smul_add, smul_smul, mul_inv_cancel₀ ht.ne', one_smul] at hx
-    simpa only [add_sub_cancel] using hx
+    simp only [add_sub_cancel] at hx
+    exact hx
 
 theorem AlmostSemilinear.image_addMonoidHom {S : Set (ZVec d)}
     (h : AlmostSemilinear S) (f : ZVec d →+ ZVec e) :
@@ -525,8 +537,7 @@ theorem AlmostSemilinear.translate {S : Set (ZVec d)}
   rw [Set.image_iUnion]
   congr 1
   funext i
-  ext y
-  simp [Set.mem_image, Set.mem_add, add_assoc]
+  simp only [Set.singleton_add, Set.image_image, add_assoc]
 
 -- Choose a finite core with the *integral* span of P. One translate by the
 -- sum of its generators absorbs each group offset after enough repetitions.
@@ -560,7 +571,7 @@ private theorem finiteCore (P : AddSubmonoid (ZVec d)) :
   have eq : (((c i + (r : ℤ)).toNat : ℕ) : ℤ) = c i + (r : ℤ) := Int.toNat_of_nonneg hnon
   have hh : ((c i + (r : ℤ)).toNat : ℕ) • b i = c i • b i + r • b i := by
     calc
-      _ = (((c i + (r : ℤ)).toNat : ℤ)) • b i := by simp
+      _ = (((c i + (r : ℤ)).toNat : ℤ)) • b i := (natCast_zsmul _ _).symm
       _ = _ := by rw [eq, add_smul]; simp
   exact hh ▸ M.nsmul_mem (hm i) _
 
@@ -655,7 +666,7 @@ theorem exists_center_translate (P : AddSubmonoid (ZVec d)) :
     let w := k • p + (k+1) • (p+q)
     have hw' : w ∈ P := P.add_mem (P.nsmul_mem hp' k) hw
     have step : (k+1) • (p+p+q) = p+w := by
-      rw [add_assoc p p q, nsmul_add, succ_nsmul k p]
+      rw [add_assoc p p q, nsmul_add, succ_nsmul p k]
       dsimp [w]
       abel
     apply rayFromStep P (N := k+1) _ (Nat.succ_pos k) (step.symm ▸ P.add_mem hp' hw') _ g hg
