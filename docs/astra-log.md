@@ -66,3 +66,4 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-12-02 | high | Shrink batch 2, Production (`shrink-prod`: 39.5 → 20.2 KB): green on the first CI run (46860681716). Submission 537 → 522 KiB (46862103266) | ~88,047 |
 | 2026-12-02 | high | Shrink batch 2, SafeLin (`shrink-safe`: 29.0 → 14.1 KB): 8 errors, then 2, then green (3 CI rounds). Submission 522 → 510 KiB (46868527801) | ~94,152 |
 | 2026-12-02 | high | Shrink batch 2, Transformers (`shrink-trans`: 43.9 → 24.7 KB): 9 errors, then green; a flattening name clash (`cell`) fixed. Submission 510 → **495 KiB**, under the cap (46871194650) | ~81,030 |
+| 2026-12-02 | high | Shrink batch 2, VAS/Runs (`shrink-vasruns`: 26.9 → 13.9 KB): 1 error (`r.ends` needed `rfl`), then green (46876055075). Submission 495 → 485 KiB (46877218361) | ~75,989 |
