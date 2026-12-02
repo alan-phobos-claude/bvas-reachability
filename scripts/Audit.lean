@@ -60,10 +60,7 @@ import BvasReach
 #print axioms BvasReach.M4.VAS.postComponent_almostSemilinear
 #print axioms BvasReach.M4.vasGeometry
 #print axioms BvasReach.M4.bvas_reach_inter_almostSemilinear
-#print axioms BvasReach.M4.double_reach_one
-#print axioms BvasReach.M4.contextRel_inter_almostSemilinear
 #print axioms BvasReach.M4.transformer_asymptoticallyDefinable
-#print axioms BvasReach.M4.runPeriods_asymptoticallyDefinable
 #print axioms BvasReach.M4.directed_linearPeriods_fg
 #print axioms BvasReach.M4.directed_linearPeriods_mono
 #print axioms BvasReach.M4.bvas_safe_linearization
