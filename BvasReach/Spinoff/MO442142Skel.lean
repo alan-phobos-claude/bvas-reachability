@@ -355,7 +355,7 @@ private theorem b2_child_mem {n : ℕ} (R : Rows n) (c : NPoint n)
         · simpa [Rows.child, hl, he] using hlx
     · intro l hl he
       simpa [Rows.child, ne_of_lt hl, hl, he] using hx l
-  · rintro ⟨hx, ht, hprev⟩ l
+  · rintro ⟨hx, ht, hprev⟩ (l : Fin R.count)
     by_cases hl : l = p.1.val
     · subst l
       simpa [Rows.child] using ht
@@ -535,7 +535,7 @@ private theorem b2_child_mask {n : ℕ} (R : Rows n) (c : NPoint n) (p : R.CutKe
   let make (f : Fin R.count → Bool) : Rows n :=
     { count := R.count, normal := R.normal, bound := fun _ => 0, IsEquation := f }
   have he : ((R.child c p).face J).IsEquation = (R.face (insert p.1.val J)).IsEquation := by
-    funext l
+    refine funext fun (l : Fin R.count) => ?_
     by_cases hl : l = p.1.val <;> by_cases hm : l ∈ J <;>
       simp [Rows.face, Rows.child, Finset.mem_insert, hl, hm]
   exact congrArg (fun f => (make f).atApex d) he
@@ -575,9 +575,11 @@ theorem slice_partition {n : ℕ} (R : Rows n) (ho : R.HasOrthant) :
       have hs' : (S.child c p).HasOrthant := hs
       obtain ⟨m, d, J, hJ⟩ := ih (S.child c p).ineqCount hlt (S.child c p) hs' le_rfl
       refine ⟨m, d, fun i => insert p.1.val (J i), ?_⟩
-      change Partitions (S.child c p).lattice
-        (fun i => (S.face (insert p.1.val (J i))).atApex (d i))
-      simpa only [b2_child_mask] using hJ
+      have hfun : (fun i => ((S.child c p).face (J i)).atApex (d i)) =
+          (fun i => (S.face (insert p.1.val (J i))).atApex (d i)) :=
+        funext fun i => b2_child_mask S c p (J i) (d i)
+      rw [hfun] at hJ
+      exact hJ
   · refine ⟨0, Fin.elim0, Fin.elim0, ?_⟩
     constructor
     · intro i
