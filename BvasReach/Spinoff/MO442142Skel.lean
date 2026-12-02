@@ -1430,11 +1430,168 @@ def SimpleRays.piece {n : ℕ} (u : SimpleRays n) (c : NPoint n) (M : ℕ)
   ray := fun j i => M * u.ray j i
   pattern := A
 
+private theorem b6_ray_mem_hull {n : ℕ} (u : SimpleRays n) (j : Fin u.count) :
+    asRat (u.ray j) ∈ u.hull (Set.Ici 0) := by
+  classical
+  refine ⟨fun k => if k = j then 1 else 0, ?_, ?_⟩
+  · intro k
+    by_cases h : k = j <;> simp [h]
+  · intro i
+    simp [asRat, ite_mul]
+
+private theorem b6_eval_comb {n : ℕ} (u : SimpleRays n) (c x : NPoint n)
+    (t : Fin u.count → ℝ)
+    (h : ∀ i, (x i : ℝ) - (c i : ℝ) = ∑ j, t j * (u.ray j i : ℝ))
+    (a : ZRow n) :
+    (evalQ a (offset c x) : ℝ) =
+      ∑ j, t j * (evalQ a (asRat (u.ray j)) : ℝ) := by
+  -- CHECK: Rat.cast_sum
+  simp only [evalQ, offset, Pi.sub_apply, asRat, Rat.cast_sum, Rat.cast_mul,
+    Rat.cast_sub, Rat.cast_intCast, Rat.cast_natCast, h, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro j _
+  apply Finset.sum_congr rfl
+  intro i _
+  ac_rfl
+
 theorem real_region_eq_trace {n : ℕ} (R : Rows n) (u : SimpleRays n)
     (hg : R.cone = u.hull (Set.Ici 0)) (c : NPoint n) (M : ℕ) (hM : 0 < M)
     (A : Finset (NPoint n)) :
     (u.piece c M A).region (Set.Ici 0) = R.atApex c := by
-  sorry
+  classical
+  apply Set.ext
+  intro x
+  change (∃ r : Fin u.count → ℝ, (∀ j, 0 ≤ r j) ∧
+    ∀ i, (x i : ℝ) = (c i : ℝ) + ∑ j, r j * ((M * u.ray j i : ℕ) : ℝ)) ↔
+      offset c x ∈ R.cone
+  constructor
+  · rintro ⟨r, hr, hx⟩
+    have hgen (j : Fin u.count) : asRat (u.ray j) ∈ R.cone := by
+      rw [hg]
+      exact b6_ray_mem_hull u j
+    have hc (i : Fin n) : (x i : ℝ) - (c i : ℝ) =
+        ∑ j, (r j * (M : ℝ)) * (u.ray j i : ℝ) := by
+      have hi := hx i
+      simp only [Nat.cast_mul, ← mul_assoc] at hi
+      linarith only [hi]
+    intro l
+    have he := b6_eval_comb u c x (fun j => r j * (M : ℝ)) hc (R.normal l)
+    by_cases hl : R.IsEquation l = true
+    · rw [if_pos hl]
+      have hz (j : Fin u.count) : evalQ (R.normal l) (asRat (u.ray j)) = 0 := by
+        simpa only [if_pos hl] using (hgen j l)
+      have hreal : (evalQ (R.normal l) (offset c x) : ℝ) = 0 := by
+        rw [he]
+        simp [hz]
+      exact_mod_cast hreal
+    · rw [if_neg hl]
+      have hn (j : Fin u.count) : evalQ (R.normal l) (asRat (u.ray j)) ≤ 0 := by
+        simpa only [if_neg hl] using (hgen j l)
+      have hreal : (evalQ (R.normal l) (offset c x) : ℝ) ≤ 0 := by
+        rw [he]
+        apply Finset.sum_nonpos
+        intro j _
+        exact mul_nonpos_of_nonneg_of_nonpos (mul_nonneg (hr j) (by positivity))
+          (Rat.cast_nonpos.mpr (hn j))
+      exact Rat.cast_nonpos.mp hreal
+  · intro hy
+    rw [hg] at hy
+    obtain ⟨t, ht, hc⟩ := hy
+    have hm : 0 < (M : ℝ) := by exact_mod_cast hM
+    refine ⟨fun j => (t j : ℝ) / (M : ℝ), ?_, ?_⟩
+    · intro j
+      exact div_nonneg (Rat.cast_nonneg.mpr (ht j)) hm.le
+    · intro i
+      have hi := hc i
+      change (x i : ℚ) - (c i : ℚ) = ∑ j, t j * (u.ray j i : ℚ) at hi
+      have hi' := congrArg (fun q : ℚ => (q : ℝ)) hi
+      simp only [Rat.cast_sub, Rat.cast_sum, Rat.cast_mul, Rat.cast_natCast] at hi'
+      have hterm (j : Fin u.count) :
+          (t j : ℝ) / (M : ℝ) * ((M * u.ray j i : ℕ) : ℝ) =
+            (t j : ℝ) * (u.ray j i : ℝ) := by
+        rw [Nat.cast_mul]
+        field_simp [hm.ne'] <;> ring
+      simp only [hterm]
+      linarith only [hi']
+
+private theorem b6_finite_cell {n : ℕ} (P : ConePiece n) :
+    (P.region (Set.Ico 0 1)).Finite := by
+  classical
+  let B : NPoint n := fun i => P.apex i + ∑ j, P.ray j i
+  -- CHECK: Set.finite_Iic on NPoint n
+  apply (Set.finite_Iic B).subset
+  rintro x ⟨r, hr, hx⟩
+  change ∀ i, x i ≤ P.apex i + ∑ j, P.ray j i
+  intro i
+  have hs : (∑ j, r j * (P.ray j i : ℝ)) ≤ ∑ j, (P.ray j i : ℝ) := by
+    apply Finset.sum_le_sum
+    intro j _
+    simpa only [one_mul] using
+      (mul_le_mul_of_nonneg_right (hr j).2.le (show 0 ≤ (P.ray j i : ℝ) by positivity))
+  have hi : (x i : ℝ) ≤ ((P.apex i + ∑ j, P.ray j i : ℕ) : ℝ) := by
+    rw [Nat.cast_add, Nat.cast_sum, hx i]
+    exact add_le_add (le_refl _) hs
+  exact_mod_cast hi
+
+private theorem b6_cell_closed {n : ℕ} (P : ConePiece n) {a : NPoint n}
+    (ha : a ∈ P.region (Set.Ico 0 1)) : a ∈ P.region (Set.Ici 0) := by
+  obtain ⟨r, hr, hc⟩ := ha
+  exact ⟨r, fun j => (hr j).1, hc⟩
+
+private theorem b6_peel {n : ℕ} (P : ConePiece n) {x : NPoint n}
+    (hx : x ∈ P.region (Set.Ici 0)) :
+    ∃ a : NPoint n, a ∈ P.region (Set.Ico 0 1) ∧
+      ∃ k : Fin P.numRays → ℕ, ∀ i, x i = a i + ∑ j, k j * P.ray j i := by
+  obtain ⟨r, hr, hc⟩ := hx
+  let k : Fin P.numRays → ℕ := fun j => Nat.floor (r j)
+  let d : NPoint n := fun i => ∑ j, k j * P.ray j i
+  have hd (i : Fin n) : (d i : ℝ) = ∑ j, (k j : ℝ) * (P.ray j i : ℝ) := by
+    simp only [d, Nat.cast_sum, Nat.cast_mul]
+  have hfloor (j : Fin P.numRays) : (k j : ℝ) ≤ r j := Nat.floor_le (hr j)
+  have hle (i : Fin n) : d i ≤ x i := by
+    have hs : (d i : ℝ) ≤ ∑ j, r j * (P.ray j i : ℝ) := by
+      rw [hd i]
+      apply Finset.sum_le_sum
+      intro j _
+      exact mul_le_mul_of_nonneg_right (hfloor j) (by positivity)
+    have h0 : 0 ≤ (P.apex i : ℝ) := by positivity
+    have hi : (d i : ℝ) ≤ (x i : ℝ) := by linarith only [hs, hc i, h0]
+    exact_mod_cast hi
+  let a : NPoint n := fun i => x i - d i
+  have ha (i : Fin n) : a i + d i = x i := Nat.sub_add_cancel (hle i)
+  refine ⟨a, ⟨fun j => r j - (k j : ℝ), ?_, ?_⟩, k, fun i => (ha i).symm⟩
+  · intro j
+    -- CHECK: Nat.self_sub_floor_lt_one
+    exact ⟨sub_nonneg.mpr (hfloor j), Nat.self_sub_floor_lt_one (r j)⟩
+  · intro i
+    have hi := congrArg (fun m : ℕ => (m : ℝ)) (ha i)
+    simp only [Nat.cast_add, hd i] at hi
+    simp only [sub_mul, Finset.sum_sub_distrib]
+    linarith only [hi, hc i]
+
+private theorem b6_extend {n : ℕ} (P : ConePiece n) {a x : NPoint n}
+    (ha : a ∈ P.region (Set.Ici 0)) (k : Fin P.numRays → ℕ)
+    (hx : ∀ i, x i = a i + ∑ j, k j * P.ray j i) :
+    x ∈ P.region (Set.Ici 0) := by
+  obtain ⟨r, hr, hc⟩ := ha
+  refine ⟨fun j => r j + (k j : ℝ), ?_, ?_⟩
+  · intro j
+    exact add_nonneg (hr j) (by positivity)
+  · intro i
+    have hi := congrArg (fun m : ℕ => (m : ℝ)) (hx i)
+    simp only [Nat.cast_add, Nat.cast_sum, Nat.cast_mul] at hi
+    simp only [add_mul, Finset.sum_add_distrib]
+    linarith only [hi, hc i]
+
+private theorem b6_residue {d : ℕ} (a M : ℕ) (k v : Fin d → ℕ) :
+    (a + ∑ j, k j * (M * v j)) % M = a % M := by
+  have h : (∑ j, k j * (M * v j)) = M * ∑ j, k j * v j := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    ac_rfl
+  rw [h, Nat.add_mul_mod_self_left]
 
 theorem scaled_period_pattern {n : ℕ} {X : Set (NPoint n)} (u : SimpleRays n)
     (c : NPoint n) (M : ℕ) (hM : 0 < M)
@@ -1442,7 +1599,40 @@ theorem scaled_period_pattern {n : ℕ} {X : Set (NPoint n)} (u : SimpleRays n)
     ∃ A : Finset (NPoint n),
       (↑A : Set (NPoint n)) = X ∩ (u.piece c M ∅).region (Set.Ico 0 1) ∧
       Fits X (u.piece c M A) := by
-  sorry
+  classical
+  let P := u.piece c M ∅
+  let S : Set (NPoint n) := X ∩ P.region (Set.Ico 0 1)
+  have hf : S.Finite := by
+    apply (b6_finite_cell P).subset
+    intro x hx
+    exact (show x ∈ X ∧ x ∈ P.region (Set.Ico 0 1) from hx).2
+  let A := hf.toFinset
+  have hmem (a : NPoint n) : a ∈ A ↔ a ∈ X ∧ a ∈ P.region (Set.Ico 0 1) :=
+    hf.mem_toFinset
+  have hres (a x : NPoint n) (k : Fin P.numRays → ℕ)
+      (hk : ∀ i, x i = a i + ∑ j, k j * P.ray j i) :
+      ∀ i, x i % M = a i % M := by
+    intro i
+    rw [hk i]
+    exact b6_residue (a i) M k (fun j => u.ray j i)
+  refine ⟨A, hf.coe_toFinset, ?_⟩
+  constructor
+  · intro a ha
+    exact ((hmem a).mp ha).2
+  · apply Set.ext
+    intro x
+    change (x ∈ X ∧ x ∈ P.region (Set.Ici 0)) ↔
+      ∃ a ∈ A, ∃ k : Fin P.numRays → ℕ, ∀ i, x i = a i + ∑ j, k j * P.ray j i
+    constructor
+    · rintro ⟨hx, hreg⟩
+      obtain ⟨a, ha, k, hk⟩ := b6_peel P hreg
+      have haX := (hs x hreg a (b6_cell_closed P ha) (hres a x k hk)).mp hx
+      exact ⟨a, (hmem a).mpr ⟨haX, ha⟩, k, hk⟩
+    · rintro ⟨a, ha, k, hk⟩
+      obtain ⟨haX, hacell⟩ := (hmem a).mp ha
+      have hareg := b6_cell_closed P hacell
+      have hxreg := b6_extend P (x := x) hareg k hk
+      exact ⟨(hs x hxreg a hareg (hres a x k hk)).mpr haX, hxreg⟩
 
 -- Assembly, starting at the leaves of the refinement.
 
