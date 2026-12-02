@@ -55,7 +55,7 @@ private theorem face_generators {C F : RatCone d} (B : Finset (QVec d))
     ∃ T : Finset (QVec d), T ⊆ B ∧ coneSpan (T : Set _) = F := by
   classical
   let T := B.filter (· ∈ F)
-  let D := coneSpan (T : Set _)
+  let D := coneSpan (↑T : Set (QVec d))
   have gen : (B : Set _) ⊆ C := hB ▸ subset_coneSpan _
   let U : RatCone d :=
     { carrier := {x | x ∈ C ∧ (x ∈ F → x ∈ D)}
@@ -74,7 +74,7 @@ private theorem face_generators {C F : RatCone d} (B : Finset (QVec d))
   have hCU : C ≤ U := by
     rw [← hB]
     exact coneSpan_le.mpr fun x hx => ⟨gen hx, fun fx =>
-      subset_coneSpan (T : Set _) (Finset.mem_filter.mpr ⟨hx, fx⟩ : x ∈ T)⟩
+      subset_coneSpan (↑T : Set (QVec d)) (Finset.mem_filter.mpr ⟨hx, fx⟩ : x ∈ T)⟩
   exact ⟨T, Finset.filter_subset _ _, le_antisymm
     (coneSpan_le.mpr fun _ hx => (Finset.mem_filter.mp hx).2)
     (fun _ hx => (hCU (face_le hf hx)).2 hx)⟩
@@ -85,7 +85,7 @@ theorem exists_faceEnumeration {C : RatCone d} (hC : C.FG) :
   let S : Set (RatCone d) := {F | IsFace C F}
   obtain ⟨B, hB⟩ := hC
   have finite : S.Finite := by
-    apply (B.powerset.finite_toSet.image (fun T => coneSpan (T : Set (QVec d)))).subset
+    apply (B.powerset.finite_toSet.image (fun T : Finset (QVec d) => coneSpan (↑T : Set (QVec d)))).subset
     intro F hf
     obtain ⟨T, ht, he⟩ := face_generators B hB hf
     exact ⟨T, Finset.mem_powerset.mpr ht, he⟩
@@ -127,7 +127,7 @@ theorem facePeriods_fg (hQ : Q.FG) (hF : IsFace (coneOf Q) F) :
   obtain ⟨B, hB⟩ := hQ
   let P := facePeriods Q F
   let T := B.filter (· ∈ P)
-  let D := AddSubmonoid.closure (T : Set _)
+  let D := AddSubmonoid.closure (↑T : Set (ZVec d))
   have sub : AddSubmonoid.closure (B : Set _) ≤ Q := le_of_eq hB
   refine ⟨T, le_antisymm (AddSubmonoid.closure_le.mpr fun _ hz =>
     (Finset.mem_filter.mp hz).2) ?_⟩
@@ -136,7 +136,7 @@ theorem facePeriods_fg (hQ : Q.FG) (hF : IsFace (coneOf Q) F) :
   refine AddSubmonoid.closure_induction (motive := fun z _ => z ∈ P → z ∈ D)
     ?_ (fun _ => D.zero_mem) ?_ hgen hx
   · intro z hz hp
-    exact AddSubmonoid.subset_closure (show z ∈ (T : Set _) from
+    exact AddSubmonoid.subset_closure (show z ∈ (↑T : Set (ZVec d)) from
       Finset.mem_filter.mpr ⟨hz, hp⟩)
   · intro u v hu hv iu iv hs
     have h : zToQ u + zToQ v ∈ F := by rw [← map_add]; exact hs.2
@@ -403,7 +403,7 @@ theorem face_stripping (hQ : Q.FG) (hfull : Full Q)
       calc
         cost (t l) ≤ cost (t k) := hg m n hmn.le
         _ ≤ cost (z k + p l) := best k _ (hp l)
-        _ = cost (t l + r) := by rw [eqn, add_right_comm (z l) r]; rfl
+        _ = cost (t l + r) := by rw [eqn, add_right_comm (z l) r]
   · intro bound i hi
     apply le_antisymm _ (Set.empty_subset _)
     intro x hx
