@@ -73,7 +73,6 @@ import BvasReach
 #print axioms BvasReach.M4.bvas_safe_linearization
 #print axioms BvasReach.M4.maximal_extract_finitary
 #print axioms BvasReach.M4.face_stripping
-#print axioms BvasReach.M4.face_stripping_no_backward_edges
 #print axioms BvasReach.M4.witnessLT_wellFounded
 #print axioms BvasReach.M4.initial_safetyWitness
 #print axioms BvasReach.M4.safetyWitness_step

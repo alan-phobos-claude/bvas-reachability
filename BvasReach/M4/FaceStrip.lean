@@ -56,7 +56,8 @@ private theorem face_generators {C F : RatCone d} (B : Finset (QVec d))
   classical
   let T := B.filter (· ∈ F)
   let D := coneSpan (↑T : Set (QVec d))
-  have gen : (B : Set _) ⊆ C := hB ▸ subset_coneSpan _
+  have gen : ∀ ⦃x⦄, x ∈ (↑B : Set (QVec d)) → x ∈ C := fun x hx => by
+    rw [← hB]; exact subset_coneSpan _ hx
   let U : RatCone d :=
     { carrier := {x | x ∈ C ∧ (x ∈ F → x ∈ D)}
       zero_mem' := ⟨C.zero_mem, fun _ => D.zero_mem⟩
