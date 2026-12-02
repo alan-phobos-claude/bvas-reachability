@@ -108,6 +108,10 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `coneSpan (T : Set _)` / `AddSubmonoid.closure (T : Set _)` with `T` a `let`-bound `Finset`: "`T` has type `Finset …` but is expected to have type `Set ?m`" | Give the element type: `(↑T : Set (QVec d))`; same for `fun T => …` lambdas (`fun T : Finset (QVec d) => …`). |
 | `have gen : (B : Set _) ⊆ C := hB ▸ subset_coneSpan _` (`C` a cone): type mismatch `↑B ⊆ ↑C` vs `?m ⊆ ?m` | `have gen : ∀ ⦃x⦄, x ∈ (↑B : Set (QVec d)) → x ∈ C := fun x hx => by rw [← hB]; exact subset_coneSpan _ hx`. |
 | A rewrite deletes internal theorems that `scripts/Audit.lean` names: the build is green but the audit step fails | Before pushing, check every `BvasReach.*` name in Audit.lean still exists; trust only the `Run …: success` line of `just ci`. |
+| `private` names are per-module in `lake build` but share one namespace in the flattened submission: two `private def cell` in `BvasReach.M4` build fine and break the `submission` workflow | Before landing a rewrite, grep its declaration names against the other modules in the same namespace, and always run `submission` on the branch. |
+| `f.mrange` fails for `f : A →+ B` ("no usable parameter"): Mathlib's `mrange` takes a `FunLike` argument | Write `AddMonoidHom.mrange f`. |
+| A `let F : K → WSVAS d \| …` match inside a proof: `(F k).Transition` won't reduce, so `⟨k, (0 : NVec 0)⟩` mismatches | Hoist the family to a top-level `private def`. |
+| `obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hr`: after the subst the *old* `hr` is reintroduced last and shadows the new one | Use fresh names (`r₀ hr₀`). |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering

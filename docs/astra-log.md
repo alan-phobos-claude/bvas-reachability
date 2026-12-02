@@ -64,3 +64,5 @@ Every Astra call, with its purpose and tokens. Newest last.
 | 2026-12-02 | high | Shrink batch 2, Circulation (`shrink-circ`: 38.3 → 20.8 KB): 1 error (a `chip` mass sum), then green (46818821847; stale audit names fixed after landing). Submission 561 → 547 KiB | ~72,523 |
 | 2026-12-02 | high | Shrink batch 2, FaceStrip (`shrink-face`: 35.0 → 18.5 KB): 4 errors (coercions, stray `rfl`), then 1, then green (46822051508). Submission 547 → 537 KiB | ~72,087 |
 | 2026-12-02 | high | Shrink batch 2, Production (`shrink-prod`: 39.5 → 20.2 KB): green on the first CI run (46860681716). Submission 537 → 522 KiB (46862103266) | ~88,047 |
+| 2026-12-02 | high | Shrink batch 2, SafeLin (`shrink-safe`: 29.0 → 14.1 KB): 8 errors, then 2, then green (3 CI rounds). Submission 522 → 510 KiB (46868527801) | ~94,152 |
+| 2026-12-02 | high | Shrink batch 2, Transformers (`shrink-trans`: 43.9 → 24.7 KB): 9 errors, then green; a flattening name clash (`cell`) fixed. Submission 510 → **495 KiB**, under the cap (46871194650) | ~81,030 |

@@ -40,7 +40,7 @@ jobs:
       - name: Find unused declarations
         run: |
           cat sub/full.lean scripts/Unused.lean > sub/Analysis.lean
-          lake env lean sub/Analysis.lean > analysis.log 2>&1 || { tail -40 analysis.log; exit 1; }
+          lake env lean sub/Analysis.lean > analysis.log 2>&1 || { grep -m10 -A8 ': error' analysis.log || tail -40 analysis.log; exit 1; }
           grep -c '^UNUSED' analysis.log || true
       - name: Prune and minify
         run: |
