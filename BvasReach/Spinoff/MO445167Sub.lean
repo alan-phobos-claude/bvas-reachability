@@ -101,8 +101,8 @@ lemma least_positive_pair (M : Matrix I J ℤ) (hne : ∃ k j, M k j ≠ 0) :
     obtain ⟨k, j, hkj⟩ := hne
     refine ⟨(M k j).natAbs, Int.natAbs_pos.mpr hkj,
       Pi.single k (M k j).sign, Pi.single j 1, ?_⟩
-    simpa only [pairVal, single_dotProduct, Matrix.mulVec_single_one] using
-      Int.sign_mul_self_eq_natAbs (M k j)
+    simp only [pairVal, single_dotProduct, Matrix.mulVec_single_one]
+    exact Int.sign_mul_self_eq_natAbs (M k j)
   let n := Nat.find ex
   obtain ⟨hn, huv⟩ : P n := Nat.find_spec ex
   refine ⟨n, hn, huv, ?_⟩
@@ -148,8 +148,9 @@ lemma unit_pair (M : Matrix I J ℤ)
   have hn1 : n = 1 := by
     apply hM
     intro k j
-    simpa only [pairVal, single_one_dotProduct, Matrix.mulVec_single_one] using
-      hall (Pi.single k 1) (Pi.single j 1)
+    have hkj := hall (Pi.single k 1) (Pi.single j 1)
+    simp only [pairVal, single_one_dotProduct, Matrix.mulVec_single_one] at hkj
+    exact hkj
   exact ⟨u, v, by simpa only [hn1, Nat.cast_one] using huv⟩
 
 lemma primitive_vector (M : Matrix I J ℤ)
@@ -201,10 +202,8 @@ lemma tensor_primitive {m : ℕ} (d : ℕ) :
     have he (s : Fin 0 → Fin m) : s = s₀ := by
       funext i
       exact Fin.elim0 i
-    have hs : (Finset.univ : Finset (Fin 0 → Fin m)) = {s₀} := by
-      apply Finset.ext
-      intro s
-      rw [he s] <;> simp
+    have hs : (Finset.univ : Finset (Fin 0 → Fin m)) = {s₀} :=
+      Finset.eq_singleton_iff_unique_mem.2 ⟨Finset.mem_univ _, fun s _ => he s⟩
     have habs : (T s₀).natAbs = 1 := by
       apply h
       intro s
