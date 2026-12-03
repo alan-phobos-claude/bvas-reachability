@@ -7,7 +7,7 @@ namespace MO30359
 variable {G : Type*} [AddCommGroup G]
 
 lemma shiftSum [Fintype G] {K : Type*} [AddCommMonoid K] (f : G → K) (a : G) :
-    (∑ y, f (a + y)) = ∑ y, f y := by
+    (∑ y, f (a + y)) = ∑ y, f y :=
   (Equiv.addLeft a).sum_comp f
 
 lemma sumDefect [Fintype G] {K : Type*} [CommRing K] (w : G → K) (x : G) :
@@ -245,6 +245,9 @@ lemma part2 [Fintype G] (w : G → ℝ) (hw : cone w) (hn : w ≠ 0) :
     by_contra! hneg
     exact (not_lt_of_ge hnn) (mul_neg_of_neg_of_pos hneg hxy)
 
+lemma vec4_two (a b c d : ℚ) : ![a, b, c, d] 2 = c := rfl
+lemma vec4_three (a b c d : ℚ) : ![a, b, c, d] 3 = d := rfl
+
 def FourData (w : Fin 4 → ℚ) (p q t u : ℕ) : Prop :=
   w 0 = 0 ∧
   w 1 + w 1 - w 2 = p ∧
@@ -350,10 +353,10 @@ set_option maxHeartbeats 800000 in
 lemma rowCert (i : Fin 4) :
     ∃ p q t u, FourData (cyclicFour i) p q t u ∧ p + t = 1 := by
   fin_cases i
-  · exact ⟨0, 0, 1, 1, by norm_num [FourData, cyclicFour], rfl⟩
-  · exact ⟨1, 0, 0, 1, by norm_num [FourData, cyclicFour], rfl⟩
-  · exact ⟨0, 1, 1, 0, by norm_num [FourData, cyclicFour], rfl⟩
-  · exact ⟨1, 1, 0, 0, by norm_num [FourData, cyclicFour], rfl⟩
+  · exact ⟨0, 0, 1, 1, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], rfl⟩
+  · exact ⟨1, 0, 0, 1, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], rfl⟩
+  · exact ⟨0, 1, 1, 0, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], rfl⟩
+  · exact ⟨1, 1, 0, 0, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], rfl⟩
 
 lemma rowGood (i : Fin 4) : weight (cyclicFour i) ∧ cyclicFour i 1 + cyclicFour i 3 = 1 := by
   obtain ⟨p, q, t, u, h, hpt⟩ := rowCert i
@@ -372,11 +375,11 @@ lemma pickRow (p q t u : ℕ) (h : p + t = q + u) (hn : 0 < p + t) :
       a ≤ p ∧ b ≤ q ∧ c ≤ t ∧ d ≤ u := by
   by_cases ep : p = 0
   · by_cases eqn : q = 0
-    · refine ⟨0, 0, 0, 1, 1, by norm_num [FourData, cyclicFour], ?_, ?_, ?_, ?_⟩ <;> omega
-    · refine ⟨2, 0, 1, 1, 0, by norm_num [FourData, cyclicFour], ?_, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨0, 0, 0, 1, 1, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨2, 0, 1, 1, 0, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
   · by_cases eqn : q = 0
-    · refine ⟨1, 1, 0, 0, 1, by norm_num [FourData, cyclicFour], ?_, ?_, ?_, ?_⟩ <;> omega
-    · refine ⟨3, 1, 1, 0, 0, by norm_num [FourData, cyclicFour], ?_, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨1, 1, 0, 0, 1, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨3, 1, 1, 0, 0, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
 
 lemma part3 (w : Fin 4 → ℚ) : atom w ↔ ∃ i, w = cyclicFour i := by
   constructor
