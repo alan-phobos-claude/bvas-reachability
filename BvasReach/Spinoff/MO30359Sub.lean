@@ -8,7 +8,7 @@ variable {G : Type*} [AddCommGroup G]
 
 lemma shiftSum [Fintype G] {K : Type*} [AddCommMonoid K] (f : G → K) (a : G) :
     (∑ y, f (a + y)) = ∑ y, f y :=
-  (Equiv.addLeft a).sum_comp f
+  Equiv.sum_comp (Equiv.addLeft a) f
 
 lemma sumDefect [Fintype G] {K : Type*} [CommRing K] (w : G → K) (x : G) :
     (∑ y, defect w x y) = (Fintype.card G : K) * w x := by
@@ -245,8 +245,8 @@ lemma part2 [Fintype G] (w : G → ℝ) (hw : cone w) (hn : w ≠ 0) :
     by_contra! hneg
     exact (not_lt_of_ge hnn) (mul_neg_of_neg_of_pos hneg hxy)
 
-lemma vec4_two (a b c d : ℚ) : ![a, b, c, d] 2 = c := rfl
-lemma vec4_three (a b c d : ℚ) : ![a, b, c, d] 3 = d := rfl
+lemma vec4_two {α : Type*} (a b c d : α) : ![a, b, c, d] 2 = c := rfl
+lemma vec4_three {α : Type*} (a b c d : α) : ![a, b, c, d] 3 = d := rfl
 
 def FourData (w : Fin 4 → ℚ) (p q t u : ℕ) : Prop :=
   w 0 = 0 ∧
