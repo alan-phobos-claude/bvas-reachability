@@ -248,6 +248,9 @@ lemma part2 [Fintype G] (w : G → ℝ) (hw : cone w) (hn : w ≠ 0) :
 lemma vec4_two {α : Type*} (a b c d : α) : ![a, b, c, d] 2 = c := rfl
 lemma vec4_three {α : Type*} (a b c d : α) : ![a, b, c, d] 3 = d := rfl
 
+lemma cf2 : cyclicFour 2 = ![0, 1/2, 1, 1/2] := rfl
+lemma cf3 : cyclicFour 3 = ![0, 3/4, 1/2, 1/4] := rfl
+
 def FourData (w : Fin 4 → ℚ) (p q t u : ℕ) : Prop :=
   w 0 = 0 ∧
   w 1 + w 1 - w 2 = p ∧
@@ -376,10 +379,10 @@ lemma pickRow (p q t u : ℕ) (h : p + t = q + u) (hn : 0 < p + t) :
   by_cases ep : p = 0
   · by_cases eqn : q = 0
     · refine ⟨0, 0, 0, 1, 1, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
-    · refine ⟨2, 0, 1, 1, 0, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨2, 0, 1, 1, 0, by rw [cf2]; norm_num [FourData, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
   · by_cases eqn : q = 0
     · refine ⟨1, 1, 0, 0, 1, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
-    · refine ⟨3, 1, 1, 0, 0, by norm_num [FourData, cyclicFour, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨3, 1, 1, 0, 0, by rw [cf3]; norm_num [FourData, vec4_two, vec4_three], ?_, ?_, ?_, ?_⟩ <;> omega
 
 lemma part3 (w : Fin 4 → ℚ) : atom w ↔ ∃ i, w = cyclicFour i := by
   constructor
