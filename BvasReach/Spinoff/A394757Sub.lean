@@ -39,8 +39,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a394757.main := by
   rintro k ⟨u, v, w⟩
   have N : k ≠ 4 := by rintro rfl; exact absurd w (by decide)
   have := u.two_le
-  have := u.eq_one_or_self_of_dvd 3
-  have := v.eq_one_or_self_of_dvd 3
+  have := imp_iff_not_or.1 (u.eq_one_or_self_of_dvd 3)
+  have := imp_iff_not_or.1 (v.eq_one_or_self_of_dvd 3)
   have := v.eq_two_or_odd
   have a : 2 ∣ k := by omega
   have b : 3 ∣ k := by omega
