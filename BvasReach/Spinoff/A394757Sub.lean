@@ -39,11 +39,12 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a394757.main := by
   rintro k ⟨u, v, w⟩
   have N : k ≠ 4 := by rintro rfl; exact absurd w (by decide)
   have := u.two_le
-  have := imp_iff_not_or.1 (u.eq_one_or_self_of_dvd 3)
-  have := imp_iff_not_or.1 (v.eq_one_or_self_of_dvd 3)
-  have := v.eq_two_or_odd
-  have a : 2 ∣ k := by omega
-  have b : 3 ∣ k := by omega
+  have b : 3 ∣ k := by
+    rcases (by omega : k % 3 = 0 ∨ k % 3 = 1 ∨ k % 3 = 2) with h | h | h
+    · omega
+    · rcases u.eq_one_or_self_of_dvd 3 (by omega) with h | h <;> omega
+    · rcases v.eq_one_or_self_of_dvd 3 (by omega) with h | h <;> omega
+  have a : 2 ∣ k := by have := v.eq_two_or_odd; omega
   have P := Nat.prime_two
   have Q := Nat.prime_three
   have K {q : ℕ} (h : q.Prime) (x : q ∣ k) (y : q ∣ sigma 1 k) :=
