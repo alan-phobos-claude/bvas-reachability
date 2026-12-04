@@ -41,14 +41,14 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a394757.main := by
   rintro k ⟨u, v, w⟩
   rcases S k with ⟨r, rfl⟩ | h
   · change (r * r - 1 * 1).Prime at u
-    rw [mul_self_sub_mul_self_eq, Nat.prime_mul_iff] at u
+    rw [Nat.mul_self_sub_mul_self_eq, Nat.prime_mul_iff] at u
     obtain rfl | rfl : r = 0 ∨ r = 2 := by omega
     all_goals exact absurd w (by decide)
   obtain ⟨a, b⟩ : 2 ∣ k ∧ 3 ∣ k := by
     have : k ≠ 4 := by rintro rfl; exact absurd w (by decide)
     have := u.two_le
-    have := u.eq_one_or_self_of_dvd 3
-    have := v.eq_one_or_self_of_dvd 3
+    have := imp_iff_not_or.1 (u.eq_one_or_self_of_dvd 3)
+    have := imp_iff_not_or.1 (v.eq_one_or_self_of_dvd 3)
     have := v.eq_two_or_odd
     constructor <;> omega
   have : 4 ∣ k ∨ 3 ∣ sigma 1 k := D prime_two a
