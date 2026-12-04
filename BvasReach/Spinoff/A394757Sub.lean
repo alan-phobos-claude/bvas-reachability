@@ -44,13 +44,14 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a394757.main := by
     rw [Nat.mul_self_sub_mul_self_eq, Nat.prime_mul_iff] at u
     obtain rfl | rfl : r = 0 ∨ r = 2 := by omega
     all_goals exact absurd w (by decide)
-  obtain ⟨a, b⟩ : 2 ∣ k ∧ 3 ∣ k := by
-    have : k ≠ 4 := by rintro rfl; exact absurd w (by decide)
-    have := u.two_le
-    have := imp_iff_not_or.1 (u.eq_one_or_self_of_dvd 3)
-    have := imp_iff_not_or.1 (v.eq_one_or_self_of_dvd 3)
-    have := v.eq_two_or_odd
-    constructor <;> omega
+  have : k ≠ 4 := by rintro rfl; exact absurd w (by decide)
+  have := u.two_le
+  have b : 3 ∣ k := by
+    rcases (by omega : k % 3 = 0 ∨ k % 3 = 1 ∨ k % 3 = 2) with h | h | h
+    · omega
+    · rcases u.eq_one_or_self_of_dvd 3 (by omega) with h | h <;> omega
+    · rcases v.eq_one_or_self_of_dvd 3 (by omega) with h | h <;> omega
+  have a : 2 ∣ k := by have := v.eq_two_or_odd; omega
   have : 4 ∣ k ∨ 3 ∣ sigma 1 k := D prime_two a
   have : 9 ∣ k ∨ 4 ∣ sigma 1 k := D prime_three b
   have H d (x : d ∣ k) (y : d ∣ sigma 1 k) := w.eq_one_or_self_of_dvd d (Nat.dvd_gcd x y)
