@@ -70,3 +70,4 @@ import BvasReach
 #print axioms BvasReach.M4.semilinear_inductive_invariant
 #print axioms BvasReach.M4.invariant_excluding_target
 #print axioms BvasReach.M4.theorem33
+#print axioms OMA.solution
