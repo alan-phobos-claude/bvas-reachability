@@ -1,4 +1,5 @@
 import BvasReach
+import BvasReachM5
 -- Axiom audit for milestone theorems. `sorryAx` here means the milestone is still open.
 #print axioms BvasReach.reach_re
 #print axioms BvasReach.not_reach_re
@@ -70,3 +71,8 @@ import BvasReach
 #print axioms BvasReach.M4.semilinear_inductive_invariant
 #print axioms BvasReach.M4.invariant_excluding_target
 #print axioms BvasReach.M4.theorem33
+#print axioms BvasReach.M5.provability_decidable
+#print axioms BvasReach.M5.cutFree_decidable
+#print axioms BvasReach.M5.provable_iff_cutFree
+#print axioms BvasReach.M5.cutFree_iff_hit
+#print axioms BvasReach.M5.control_iff

@@ -1,5 +1,5 @@
 name = "bvas_reachability"
-defaultTargets = ["BvasReach"]
+defaultTargets = ["BvasReach", "BvasReachM5"]
 
 [leanOptions]
 autoImplicit = false
@@ -14,3 +14,8 @@ rev = "9097e2f90e66d2f6244209cb1c07f7120d17ec53"
 
 [[lean_lib]]
 name = "BvasReach"
+
+# M5 (MELL decidability) is built as its own root so it stays out of the flattened site submission,
+# which starts from BvasReach.lean.
+[[lean_lib]]
+name = "BvasReachM5"
