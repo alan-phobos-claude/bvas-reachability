@@ -22,7 +22,7 @@ theorem bank_zero_below (P : Program) {i : Fin (P.n+1)} {q : Fin P.n} {z}
 theorem bank_at_clean (P : Program) (i : Fin (P.n+1)) (x : Row P.d) :
     BankClean P i (bankAt P i x) := by sorry
 
-theorem clean_move_child (P : Program) {i : Fin (P.n+1)} {z u} :
+theorem clean_move_child (P : Program) {i : Fin (P.n+1)} {z : Row ((P.n+1)*P.d)} {u : Row P.d} :
     BankClean P i (z + bankAt P i u) → BankClean P i z := by sorry
 
 theorem clean_join_children (P : Program) {i : Fin (P.n+1)} {z w : Row (banks P).d}

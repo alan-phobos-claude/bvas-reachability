@@ -44,8 +44,12 @@ def eraseControl (P : Program) : Instance :=
   ⟨controlDim P, Bvas.mk (emitLeaves P id) (emitUnary P id) (emitBinary P id),
     packedRow P P.root false P.goal⟩
 
+/-- Stated over `controlDim P` (defeq to `(eraseControl P).1`, see `eraseControl_dim`) so that sums with
+the emitted rows typecheck. -/
 def packState (P : Program) (q : Fin P.n) (pending : Bool) (x : Row P.d) :
-    Row (eraseControl P).1 := packedRow P q pending x
+    Row (controlDim P) := packedRow P q pending x
+
+theorem eraseControl_dim (P : Program) : (eraseControl P).1 = controlDim P := rfl
 
 def reduce (s : Sequent) : Instance := eraseControl (banks (logic s))
 
