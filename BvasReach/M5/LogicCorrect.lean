@@ -277,8 +277,10 @@ private theorem lcb_put (s k : Sequent) (z : Row (logic s).d) (hz : 0 ≤ z)
     (d : Scoped s (k ++ expand s z)) :
     Scoped s (expand s (z + (logicVec s k - logicVec s []))) := by
   have he : logicVec s (k ++ expand s z) = z + (logicVec s k - logicVec s []) := by
-    rw [logicVec_append, logicVec_expand s z hz, lcb_count_nil, sub_zero]
-    exact add_comm _ _
+    rw [logicVec_append, logicVec_expand s z hz, lcb_count_nil]
+    funext j
+    simp only [Pi.add_apply, Pi.sub_apply, Pi.zero_apply]
+    omega
   have h := lcb_canon d
   rw [he] at h
   exact h
