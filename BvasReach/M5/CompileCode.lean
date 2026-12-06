@@ -713,10 +713,32 @@ private theorem cc_lvl_pr {Y : Type} [Primcodable Y] (n : Sequent → ℕ)
   exact Primrec.list_flatMap (Primrec.list_range.comp hn) hin.to₂
 
 set_option synthInstance.maxSize 8192 in
+private theorem cc_move_pr : Primrec (fun w : Sequent × ℕ × ℕ × Sequent × Sequent × ℕ =>
+    cc_move w.1 w.2.1 w.2.2.1 w.2.2.2.1 w.2.2.2.2.1 w.2.2.2.2.2) := by
+  unfold cc_move
+  exact cc_cert _
+
+private theorem cc_state_pr :
+    Primrec (fun w : Sequent × ℕ × cc_K => cc_state w.1 w.2.1 w.2.2) := cc_cert _
+
+private abbrev cc_Q := ((Sequent × ℕ) × cc_K) × (cc_K × Sequent × Sequent × cc_K)
+
 private theorem cc_moveB_pr :
     Primrec (fun z : (Sequent × ℕ) × cc_K => cc_moveB z.1.1 z.1.2 z.2) := by
-  unfold cc_moveB cc_move
-  exact cc_cert _
+  have hS : Primrec (fun q : cc_Q => q.1.1.1) := Primrec.fst.comp (Primrec.fst.comp Primrec.fst)
+  have hI : Primrec (fun q : cc_Q => q.1.1.2) := Primrec.snd.comp (Primrec.fst.comp Primrec.fst)
+  have hE : Primrec (fun q : cc_Q => q.2) := Primrec.snd
+  have hP : Primrec (fun q : cc_Q => cc_state q.1.1.1 q.1.1.2 q.2.1) :=
+    cc_state_pr.comp (hS.pair (hI.pair (Primrec.fst.comp hE)))
+  have hL : Primrec (fun q : cc_Q => q.2.2.1) := Primrec.fst.comp (Primrec.snd.comp hE)
+  have hK : Primrec (fun q : cc_Q => q.2.2.2.1) :=
+    Primrec.fst.comp (Primrec.snd.comp (Primrec.snd.comp hE))
+  have hQ : Primrec (fun q : cc_Q => cc_state q.1.1.1 q.1.1.2 q.2.2.2.2) :=
+    cc_state_pr.comp (hS.pair (hI.pair (Primrec.snd.comp (Primrec.snd.comp (Primrec.snd.comp hE)))))
+  have hel : Primrec (fun q : cc_Q => cc_move q.1.1.1 q.1.1.2 (cc_state q.1.1.1 q.1.1.2 q.2.1)
+      q.2.2.1 q.2.2.2.1 (cc_state q.1.1.1 q.1.1.2 q.2.2.2.2)) :=
+    (cc_move_pr.comp (hS.pair (hI.pair (hP.pair (hL.pair (hK.pair hQ)))))).of_eq fun _ => rfl
+  exact (Primrec.list_map (cc_ms_pr.comp Primrec.snd) hel.to₂).of_eq fun _ => rfl
 
 set_option synthInstance.maxSize 8192 in
 private theorem cc_checkB_pr :
