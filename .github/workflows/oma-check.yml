@@ -30,7 +30,7 @@ jobs:
             [ -e "$s" ] || continue
             m=OMAStatements.$(basename "$s" .lean)
             if timeout 1800 lake build "$m" > "build-$(basename "$s").log" 2>&1; then
-              n=$(grep -c "declaration uses 'sorry'" "build-$(basename "$s").log")
+              n=$(grep -ciE 'declaration uses .sorry' "build-$(basename "$s").log")
               echo "- statement \`$m\`: OK (sorry warnings: $n)" >> report.md
             else
               fail=1; echo "- statement \`$m\`: **FAILED**" >> report.md
