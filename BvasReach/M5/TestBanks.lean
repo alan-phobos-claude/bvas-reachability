@@ -42,9 +42,9 @@ theorem bankRead_bankAt (P : Program) (i j : Fin (P.n+1)) (x : Row P.d) :
 
 theorem banks_move_mem (P : Program) (a b : Fin (banks P).n) (u : Row (banks P).d) :
     (a,u,b) ∈ (banks P).sys.moves ↔
-      (∃ (i : Fin (P.n+1)) p v q, (p,v,q) ∈ P.sys.moves ∧
+      (∃ (i : Fin (P.n+1)) (p : Fin P.n) (v : Row P.d) (q : Fin P.n), (p,v,q) ∈ P.sys.moves ∧
         a = blockIndex i p ∧ u = bankAt P i v ∧ b = blockIndex i q) ∨
-      (∃ (i : Fin P.n) p q, (p,q) ∈ P.sys.checks ∧
+      (∃ (i : Fin P.n) (p q : Fin P.n), (p,q) ∈ P.sys.checks ∧
         a = blockIndex i.succ p ∧ u = 0 ∧ b = blockIndex i.castSucc q) := by sorry
 
 end BvasReach.M5
