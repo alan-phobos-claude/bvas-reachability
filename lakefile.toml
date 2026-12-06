@@ -19,3 +19,9 @@ name = "BvasReach"
 # which starts from BvasReach.lean.
 [[lean_lib]]
 name = "BvasReachM5"
+
+# Site checks (lefttosolve.com): statement files copied to chk/OMAStatements/S_<id>.lean on chk/** branches,
+# compiled by .github/workflows/oma-check.yml with the proofs in chk/proofs/. Not a default target.
+[[lean_lib]]
+name = "OMAStatements"
+srcDir = "chk"
