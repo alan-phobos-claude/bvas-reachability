@@ -124,7 +124,7 @@ private theorem cb_entry_view (p : List (List ℕ)) (n : ℕ) :
   · simp [subCodeEntry, hn]
   · simp only [subCodeEntry, if_neg hn]
     generalize (n-2)%6 = t
-    rcases t with _ | (_ | (_ | (_ | t))) <;> simp (disch := omega) [cb_cases]
+    rcases t with _ | (_ | (_ | (_ | t))) <;> simp (disch := omega) [cb_cases] <;> intro h <;> omega
 
 private theorem cb_tagged (p : List (List ℕ)) (k t : ℕ) (ht : t < 6) :
     subCodeEntry p (2 + 6*k + t) = cb_cases p (2 + 6*k + t) k t := by
@@ -238,15 +238,27 @@ theorem primrec_subs : Primrec Formula.subs := by
       ((subCodeTable (a.code+1)).getD a.code []).map Formula.readCode) :=
     Primrec.list_map h (hr.comp₂ Primrec₂.right)
   refine hm.of_eq fun a => ?_
-  simp [subCodeTable_spec, List.map_map, Function.comp_def, Formula.read_code]
+  rw [subCodeTable_spec, List.map_map]
+  simp [Function.comp_def, Formula.read_code]
 private def cb_mark (seen : Sequent) (a : Formula) : Sequent :=
   bif seen.any (fun b => a == b) then seen else a :: seen
 
-private theorem cb_mark_pr : Primrec (fun p : Sequent × Formula => cb_mark p.1 p.2) := by
-  have h : Primrec (fun p : Sequent × Formula => p.1.any (fun b => p.2 == b)) :=
-    Primrec.list_any Primrec.fst
-      (Primrec.beq.comp₂ (Primrec.snd.comp₂ Primrec₂.left) Primrec₂.right)
-  exact Primrec.cond h Primrec.fst (Primrec.list_cons.comp Primrec.snd Primrec.fst)
+private theorem cb_any_pr :
+    Primrec (fun p : Sequent × Formula => p.1.any (fun b => p.2 == b)) := by
+  let step (p : Sequent × Formula) (q : Formula × Bool) : Bool := (p.2 == q.1) || q.2
+  have hs : Primrec₂ step :=
+    (Primrec.or.comp (Primrec.beq.comp (Primrec.snd.comp Primrec.fst)
+      (Primrec.fst.comp Primrec.snd)) (Primrec.snd.comp Primrec.snd)).to₂
+  refine (Primrec.list_foldr (h := step) Primrec.fst (Primrec.const false) hs).of_eq ?_
+  intro p
+  rcases p with ⟨l, a⟩
+  change l.foldr (fun b r => (a == b) || r) false = l.any (fun b => a == b)
+  induction l with
+  | nil => rfl
+  | cons b l ih => simp only [List.foldr_cons, List.any_cons, ih]
+
+private theorem cb_mark_pr : Primrec (fun p : Sequent × Formula => cb_mark p.1 p.2) :=
+  Primrec.cond cb_any_pr Primrec.fst (Primrec.list_cons.comp Primrec.snd Primrec.fst)
 
 -- CHECK: List.eraseDupsBy.loop is the accumulator loop underlying List.eraseDups.
 private theorem cb_mark_loop (xs seen : Sequent) :
