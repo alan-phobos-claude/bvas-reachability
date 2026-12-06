@@ -288,10 +288,15 @@ private theorem cc_layout_spec (s : Sequent) :
   simp only [cc_layout, logicLayout, cc_blocks_spec, List.map_cons, List.flatMap_map,
     List.map_flatMap, cc_slots_spec, cc_slot]
 
-private theorem cc_layout_pr : Primrec cc_layout := by
-  unfold cc_layout cc_slots
+private theorem cc_slots_pr : Primrec cc_slots := by
+  unfold cc_slots
   dsimp only [cc_key]
   exact cc_cert _
+
+private theorem cc_layout_pr : Primrec cc_layout :=
+  (Primrec.list_cons.comp (Primrec.const cc_run)
+    (Primrec.list_flatMap cc_blocks_pr (cc_slots_pr.comp₂ Primrec₂.right))).of_eq
+    fun _ => rfl
 
 private instance cc_blayout : cc_P cc_layout := ⟨cc_layout_pr⟩
 
@@ -561,7 +566,7 @@ private theorem cc_fuse {X Z Y : Type} (s : Sequent) (n : ℕ) (f : ℕ → cc_K
   rw [List.map_map]
   exact cc_link s (f i.val) g (k ∘ h i) (H i)
 
-private theorem cc_cons {α : Type} {a b : α} {l l' : List α} (h : a = b) (h' : l = l') :
+private theorem cc_ceq {α : Type} {a b : α} {l l' : List α} (h : a = b) (h' : l = l') :
     a :: l = b :: l' := by rw [h, h']
 
 private def cc_leafB (s : Sequent) (i : ℕ) (b : cc_K) : List (List ℤ) :=
@@ -580,7 +585,7 @@ theorem primrec_rawLeaves : Primrec rawLeaves := by
   refine cc_fuse s _ (cc_leafB s) _ _ _ ?_
   intro i b
   cases b with
-  | start l => exact cc_cons (cc_pack_ok' s l i .run) rfl
+  | start l => exact cc_ceq (cc_pack_ok' s l i .run) rfl
   | repl l c => rfl
   | tensor a b => rfl
   | promo a u => rfl
@@ -699,12 +704,38 @@ private instance cc_pms (f : A → cc_K) [h : cc_P f] :
     cc_P (fun x => cc_ms (f x)) := ⟨cc_ms_pr.comp h.pf⟩
 end
 
+private theorem cc_lvl_pr {Y : Type} [Primcodable Y] (n : Sequent → ℕ)
+    (F : Sequent × ℕ → cc_K → List Y) (hn : Primrec n)
+    (hF : Primrec (fun z : (Sequent × ℕ) × cc_K => F z.1 z.2)) :
+    Primrec (fun s => (List.range (n s)).flatMap fun i => (cc_blocks s).flatMap (F (s, i))) := by
+  have hin : Primrec (fun p : Sequent × ℕ => (cc_blocks p.1).flatMap (F p)) :=
+    Primrec.list_flatMap (cc_blocks_pr.comp Primrec.fst) hF.to₂
+  exact Primrec.list_flatMap (Primrec.list_range.comp hn) hin.to₂
+
 set_option synthInstance.maxSize 8192 in
-set_option maxHeartbeats 3200000 in
-private theorem cc_unary_pr : Primrec cc_unary := by
-  unfold cc_unary cc_moveB cc_checkB cc_commit cc_move cc_check
+private theorem cc_moveB_pr :
+    Primrec (fun z : (Sequent × ℕ) × cc_K => cc_moveB z.1.1 z.1.2 z.2) := by
+  unfold cc_moveB cc_move
+  exact cc_cert _
+
+set_option synthInstance.maxSize 8192 in
+private theorem cc_checkB_pr :
+    Primrec (fun z : (Sequent × ℕ) × cc_K => cc_checkB z.1.1 z.1.2 z.2) := by
+  unfold cc_checkB cc_check
   dsimp only [cc_key]
   exact cc_cert _
+
+private theorem cc_commit_pr : Primrec (fun p : Sequent × ℕ => cc_commit p.1 p.2) := by
+  unfold cc_commit
+  exact cc_cert _
+
+private theorem cc_unary_pr : Primrec cc_unary := by
+  have hA := cc_lvl_pr (fun s => cc_n s + 1) (fun p => cc_moveB p.1 p.2)
+    (Primrec.nat_add.comp cc_n_pr (Primrec.const 1)) cc_moveB_pr
+  have hB := cc_lvl_pr cc_n (fun p => cc_checkB p.1 p.2) cc_n_pr cc_checkB_pr
+  have hC : Primrec (fun s => (List.range (cc_bn s)).map (cc_commit s)) :=
+    Primrec.list_map (Primrec.list_range.comp cc_bn_pr) cc_commit_pr.to₂
+  exact (Primrec.list_append.comp (Primrec.list_append.comp hA hB) hC).of_eq fun _ => rfl
 
 private theorem cc_bank_moves (P : Program) :
     (banks P).sys.moves =
@@ -726,22 +757,22 @@ theorem primrec_rawUnary : Primrec rawUnary := by
     cases b with
     | start l => rfl
     | repl l c =>
-      exact cc_cons (cc_move_ok' s l [] i .run (.saved l c))
-        (cc_cons (cc_move_ok' s [] [c] i (.saved l c) .run) rfl)
+      exact cc_ceq (cc_move_ok' s l [] i .run (.saved l c))
+        (cc_ceq (cc_move_ok' s [] [c] i (.saved l c) .run) rfl)
     | tensor a b =>
-      exact cc_cons (cc_move_ok' s [a] [] i .run (.lhs a b))
-        (cc_cons (cc_move_ok' s [b] [] i .run (.rhs a b))
-          (cc_cons (cc_move_ok' s [] [.tens a b] i (.both a b) .run) rfl))
+      exact cc_ceq (cc_move_ok' s [a] [] i .run (.lhs a b))
+        (cc_ceq (cc_move_ok' s [b] [] i .run (.rhs a b))
+          (cc_ceq (cc_move_ok' s [] [.tens a b] i (.both a b) .run) rfl))
     | promo a u =>
-      exact cc_cons (cc_move_ok' s (a :: u) [] i .run (.pre a u))
-        (cc_cons (cc_move_ok' s [] (.bang a :: u) i (.doneP a u) .run) rfl)
+      exact cc_ceq (cc_move_ok' s (a :: u) [] i .run (.pre a u))
+        (cc_ceq (cc_move_ok' s [] (.bang a :: u) i (.doneP a u) .run) rfl)
   · refine cc_fuse s _ (cc_checkB s) _ _ _ ?_
     intro i b
     cases b with
     | start l => rfl
     | repl l c => rfl
     | tensor a b => rfl
-    | promo a u => exact cc_cons (cc_check_ok' s i (.pre a u) (.doneP a u)) rfl
+    | promo a u => exact cc_ceq (cc_check_ok' s i (.pre a u) (.doneP a u)) rfl
   · exact cc_finmap (cc_commit s) _ (cc_commit_ok s)
 private def cc_join (s : Sequent) (p r q : ℕ) :=
   cc_draw s (cc_t s true q) (fun j => cc_t s false p j + cc_t s false r j)
@@ -787,7 +818,7 @@ theorem primrec_rawBinary : Primrec rawBinary := by
   cases b with
   | start l => rfl
   | repl l c => rfl
-  | tensor a b => exact cc_cons (cc_join_ok' s i (.lhs a b) (.rhs a b) (.both a b)) rfl
+  | tensor a b => exact cc_ceq (cc_join_ok' s i (.lhs a b) (.rhs a b) (.both a b)) rfl
   | promo a u => rfl
 private def cc_target (s : Sequent) :=
   cc_pack s 0 (cc_state s 0 cc_run) s
