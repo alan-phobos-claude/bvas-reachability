@@ -93,14 +93,216 @@ def subCodeTable : ℕ → List (List ℕ)
     let prev := subCodeTable n
     prev ++ [subCodeEntry prev n]
 
-theorem subCodeTable_spec (a : Formula) :
-    (subCodeTable (a.code+1)).getD a.code [] = a.subs.map Formula.code := by sorry
+private theorem cb_length (n : ℕ) : (subCodeTable n).length = n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp [subCodeTable, ih]
 
-theorem primrec_subCodeTable : Primrec subCodeTable := by sorry
-theorem primrec_subs : Primrec Formula.subs := by sorry
-theorem primrec_table : Primrec table := by sorry
-theorem primrec_questTable : Primrec questTable := by sorry
-theorem primrec_interfaces : Primrec interfaces := by sorry
+private theorem cb_slot (i n : ℕ) (h : i < n) :
+    (subCodeTable n).getD i [] = subCodeEntry (subCodeTable i) i := by
+  induction n with
+  | zero => omega
+  | succ n ih =>
+    change (subCodeTable n ++ [subCodeEntry (subCodeTable n) n]).getD i [] = _
+    by_cases e : i = n
+    · subst i
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (cb_length n).le]
+      simp [cb_length]
+    · have hi : i < n := by omega
+      have hl : i < (subCodeTable n).length := by simpa only [cb_length] using hi
+      simpa only [List.getD_eq_getElem?_getD, List.getElem?_append_left hl] using ih hi
+
+private def cb_cases (p : List (List ℕ)) (n k t : ℕ) : List ℕ :=
+  if t < 2 then [n]
+  else if t < 4 then n :: (p.getD (Nat.unpair k).1 [] ++ p.getD (Nat.unpair k).2 [])
+  else n :: p.getD k []
+
+private theorem cb_entry_view (p : List (List ℕ)) (n : ℕ) :
+    subCodeEntry p n =
+      if n < 2 then [n] else cb_cases p n ((n-2)/6) ((n-2)%6) := by
+  by_cases hn : n < 2
+  · simp [subCodeEntry, hn]
+  · simp only [subCodeEntry, if_neg hn]
+    generalize (n-2)%6 = t
+    rcases t with _ | (_ | (_ | (_ | t))) <;> simp (disch := omega) [cb_cases]
+
+private theorem cb_tagged (p : List (List ℕ)) (k t : ℕ) (ht : t < 6) :
+    subCodeEntry p (2 + 6*k + t) = cb_cases p (2 + 6*k + t) k t := by
+  have hn : ¬ 2 + 6*k + t < 2 := by omega
+  have hk : (2 + 6*k + t - 2) / 6 = k := by omega
+  have hr : (2 + 6*k + t - 2) % 6 = t := by omega
+  rw [cb_entry_view, if_neg hn, hk, hr]
+
+private theorem cb_binary (i j t : ℕ) (h₂ : 2 ≤ t) (h₄ : t < 4) :
+    let n := 2 + 6 * Nat.pair i j + t
+    subCodeEntry (subCodeTable n) n =
+      n :: (subCodeEntry (subCodeTable i) i ++ subCodeEntry (subCodeTable j) j) := by
+  let n := 2 + 6 * Nat.pair i j + t
+  change subCodeEntry (subCodeTable n) n = n :: _
+  have hi : i < n := by
+    have := Nat.left_le_pair i j
+    dsimp only [n]
+    omega
+  have hj : j < n := by
+    have := Nat.right_le_pair i j
+    dsimp only [n]
+    omega
+  calc
+    _ = cb_cases (subCodeTable n) n (Nat.pair i j) t :=
+      cb_tagged _ _ _ (by omega)
+    _ = _ := by
+      simp only [cb_cases, if_neg (by omega : ¬ t < 2), if_pos h₄,
+        Nat.unpair_pair, cb_slot i n hi, cb_slot j n hj]
+
+private theorem cb_unary (i t : ℕ) (h₄ : 4 ≤ t) (h₆ : t < 6) :
+    let n := 2 + 6*i + t
+    subCodeEntry (subCodeTable n) n = n :: subCodeEntry (subCodeTable i) i := by
+  let n := 2 + 6*i + t
+  change subCodeEntry (subCodeTable n) n = n :: _
+  have hi : i < n := by dsimp only [n]; omega
+  calc
+    _ = cb_cases (subCodeTable n) n i t := cb_tagged _ _ _ h₆
+    _ = _ := by
+      simp only [cb_cases, if_neg (by omega : ¬ t < 2),
+        if_neg (by omega : ¬ t < 4), cb_slot i n hi]
+
+theorem subCodeTable_spec (a : Formula) :
+    (subCodeTable (a.code+1)).getD a.code [] = a.subs.map Formula.code := by
+  rw [cb_slot a.code (a.code+1) (by omega)]
+  induction a with
+  | one => rfl
+  | bot => rfl
+  | atom p b =>
+    cases b
+    · exact (cb_tagged _ p 0 (by decide)).trans (by rfl)
+    · exact (cb_tagged _ p 1 (by decide)).trans (by rfl)
+  | tens a b ia ib =>
+    simpa only [Formula.code, Formula.subs, List.map_cons, List.map_append, ia, ib]
+      using cb_binary a.code b.code 2 (by decide) (by decide)
+  | parr a b ia ib =>
+    simpa only [Formula.code, Formula.subs, List.map_cons, List.map_append, ia, ib]
+      using cb_binary a.code b.code 3 (by decide) (by decide)
+  | bang a ia =>
+    simpa only [Formula.code, Formula.subs, List.map_cons, ia]
+      using cb_unary a.code 4 (by decide) (by decide)
+  | quest a ia =>
+    simpa only [Formula.code, Formula.subs, List.map_cons, ia]
+      using cb_unary a.code 5 (by decide) (by decide)
+
+private theorem cb_entry_pr :
+    Primrec (fun x : ℕ × List (List ℕ) => subCodeEntry x.2 x.1) := by
+  let k (x : ℕ × List (List ℕ)) := (x.1 - 2) / 6
+  let t (x : ℕ × List (List ℕ)) := (x.1 - 2) % 6
+  have hd : Primrec (fun x : ℕ × List (List ℕ) => x.1 - 2) :=
+    Primrec.nat_sub.comp Primrec.fst (Primrec.const 2)
+  have hk : Primrec k := Primrec.nat_div.comp hd (Primrec.const 6)
+  have ht : Primrec t := Primrec.nat_mod.comp hd (Primrec.const 6)
+  have hp := Primrec.unpair.comp hk
+  have get (j : ℕ × List (List ℕ) → ℕ) (hj : Primrec j) :
+      Primrec (fun x : ℕ × List (List ℕ) => x.2.getD (j x) []) :=
+    (Primrec.list_getD ([] : List ℕ)).comp Primrec.snd hj
+  have hs : Primrec (fun x : ℕ × List (List ℕ) => [x.1]) :=
+    Primrec.list_cons.comp Primrec.fst (Primrec.const [])
+  have hc : Primrec (fun x : ℕ × List (List ℕ) => cb_cases x.2 x.1 (k x) (t x)) :=
+    Primrec.ite (Primrec.nat_lt.comp ht (Primrec.const 2)) hs
+      (Primrec.ite (Primrec.nat_lt.comp ht (Primrec.const 4))
+        (Primrec.list_cons.comp Primrec.fst
+          (Primrec.list_append.comp (get _ (Primrec.fst.comp hp)) (get _ (Primrec.snd.comp hp))))
+        (Primrec.list_cons.comp Primrec.fst (get k hk)))
+  have he : Primrec (fun x : ℕ × List (List ℕ) =>
+      if x.1 < 2 then [x.1] else cb_cases x.2 x.1 (k x) (t x)) :=
+    Primrec.ite (Primrec.nat_lt.comp Primrec.fst (Primrec.const 2)) hs hc
+  exact he.of_eq fun x => (cb_entry_view x.2 x.1).symm
+
+theorem primrec_subCodeTable : Primrec subCodeTable := by
+  let step (n : ℕ) (p : List (List ℕ)) := p ++ [subCodeEntry p n]
+  have hs : Primrec₂ step :=
+    (Primrec.list_concat.comp Primrec.snd cb_entry_pr).to₂
+  refine (Primrec.nat_rec₁ ([] : List (List ℕ)) hs).of_eq ?_
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change step n (Nat.rec (motive := fun _ => List (List ℕ)) [] step n) =
+      step n (subCodeTable n)
+    rw [ih]
+private theorem cb_code_pr : Primrec Formula.code := by
+  exact Primrec.of_equiv (e := formulaEquiv)
+
+theorem primrec_subs : Primrec Formula.subs := by
+  have hr : Primrec Formula.readCode := Primrec.of_equiv_symm (e := formulaEquiv)
+  have h : Primrec (fun a : Formula => (subCodeTable (a.code+1)).getD a.code []) :=
+    (Primrec.list_getD ([] : List ℕ)).comp
+      (primrec_subCodeTable.comp (Primrec.succ.comp cb_code_pr)) cb_code_pr
+  have hm : Primrec (fun a : Formula =>
+      ((subCodeTable (a.code+1)).getD a.code []).map Formula.readCode) :=
+    Primrec.list_map h (hr.comp₂ Primrec₂.right)
+  refine hm.of_eq fun a => ?_
+  simp [subCodeTable_spec, List.map_map, Function.comp_def, Formula.read_code]
+private def cb_mark (seen : Sequent) (a : Formula) : Sequent :=
+  bif seen.any (fun b => a == b) then seen else a :: seen
+
+private theorem cb_mark_pr : Primrec (fun p : Sequent × Formula => cb_mark p.1 p.2) := by
+  have h : Primrec (fun p : Sequent × Formula => p.1.any (fun b => p.2 == b)) :=
+    Primrec.list_any Primrec.fst
+      (Primrec.beq.comp₂ (Primrec.snd.comp₂ Primrec₂.left) Primrec₂.right)
+  exact Primrec.cond h Primrec.fst (Primrec.list_cons.comp Primrec.snd Primrec.fst)
+
+-- CHECK: List.eraseDupsBy.loop is the accumulator loop underlying List.eraseDups.
+private theorem cb_mark_loop (xs seen : Sequent) :
+    (xs.foldl cb_mark seen).reverse =
+      List.eraseDupsBy.loop (fun a b : Formula => a == b) xs seen := by
+  induction xs generalizing seen with
+  | nil => rfl
+  | cons a xs ih =>
+    rw [List.foldl_cons, ih]
+    cases h : seen.any (fun b => a == b) <;>
+      simp [List.eraseDupsBy.loop, cb_mark, h]
+
+private theorem cb_erase_pr : Primrec (fun xs : Sequent => xs.eraseDups) := by
+  have h : Primrec (fun xs : Sequent => xs.foldl cb_mark []) :=
+    Primrec.list_foldl Primrec.id (Primrec.const []) (cb_mark_pr.comp₂ Primrec₂.right)
+  exact (Primrec.list_reverse.comp h).of_eq fun xs => cb_mark_loop xs []
+
+theorem primrec_table : Primrec table := by
+  have h : Primrec (fun s : Sequent => s.flatMap Formula.subs) :=
+    Primrec.list_flatMap Primrec.id (primrec_subs.comp₂ Primrec₂.right)
+  exact cb_erase_pr.comp h
+theorem primrec_questTable : Primrec questTable := by
+  have ht : Primrec (fun a : Formula => (a.code - 2) % 6) :=
+    Primrec.nat_mod.comp (Primrec.nat_sub.comp cb_code_pr (Primrec.const 2)) (Primrec.const 6)
+  have hq : PrimrecPred (fun a : Formula => a.isQuest = true) := by
+    refine (Primrec.eq.comp ht (Primrec.const 5)).of_eq ?_
+    intro a
+    cases a with
+    | atom p b => cases b <;> simp [Formula.code, Formula.isQuest] <;> omega
+    | _ => simp [Formula.code, Formula.isQuest] <;> omega
+  have e : (fun a : Formula => decide (a.isQuest = true)) = Formula.isQuest := by
+    funext a
+    cases h : a.isQuest <;> simp [h]
+  refine ((Primrec.listFilter hq).comp primrec_table).of_eq fun s => ?_
+  change (table s).filter (fun a => decide (a.isQuest = true)) = (table s).filter Formula.isQuest
+  rw [e]
+private theorem cb_interface_rec {f : Sequent → List Sequent}
+    {step : Formula × List Sequent → List Sequent} (hs : Primrec step)
+    (he : ∀ a l, f (a :: l) = step (a, f l)) : Primrec f := by
+  have h : Primrec (fun q : Sequent => q.foldr (fun a r => step (a,r)) (f [])) :=
+    Primrec.list_foldr Primrec.id (Primrec.const (f [])) (hs.comp₂ Primrec₂.right)
+  refine h.of_eq ?_
+  intro q
+  induction q with
+  | nil => rfl
+  | cons a l ih => rw [List.foldr_cons, ih, he]
+
+theorem primrec_interfaces : Primrec interfaces := by
+  have hm : Primrec (fun p : Formula × List Sequent => p.2.map (List.cons p.1)) :=
+    Primrec.list_map Primrec.snd
+      (Primrec.list_cons.comp₂ (Primrec.fst.comp₂ Primrec₂.left) Primrec₂.right)
+  have hb : Primrec (fun p : Formula × List Sequent => p.2 ++ p.2.map (List.cons p.1)) :=
+    Primrec.list_append.comp Primrec.snd hm
+  apply cb_interface_rec hb
+  intro a l
+  rfl
 
 -- A small closure calculus. Its indices are ordinary functions on codes.
 -- In particular, none of its instances encode Program, or a family of Fin's.
