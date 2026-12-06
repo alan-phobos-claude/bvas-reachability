@@ -117,7 +117,7 @@ theorem forward_promo (s u : Sequent) (a : Formula)
     change (([] : Sequent).count ((table s).get j) : ℤ) = 0
     simp
   obtain ⟨tp⟩ := lca_move he .run (.pre a u) (a :: u) [] []
-    (by simp [LogicBlock.ops]) (by simpa only [List.append_nil] using ht)
+    (by simp [LogicBlock.ops]) (by rw [List.append_nil]; exact ht)
   change ZTree (logic s).sys (logicNumber s (.pre a u)) (logicVec s []) at tp
   rw [hz] at tp
   have hc := (logic_check_mem s (logicNumber s (.pre a u)) (logicNumber s (.doneP a u))).2
@@ -126,7 +126,8 @@ theorem forward_promo (s u : Sequent) (a : Formula)
     rw [hz]
     exact ⟨ZTree.check hc tp⟩
   have hout := lca_move he (.doneP a u) .run [] (.bang a :: u) [] (by simp [LogicBlock.ops]) hd
-  simpa only [List.append_nil] using hout
+  rw [List.append_nil] at hout
+  exact hout
 
 private theorem lca_block (s : Sequent) (c : Formula) {B : LogicBlock}
     (hc : c ∈ table s) (hb : B ∈ formulaBlocks s c) : B ∈ logicBlocks s := by
@@ -246,28 +247,27 @@ private theorem lcb_canon {Γ : Sequent} (d : Scoped s Γ) :
     Scoped s (expand s (logicVec s Γ)) := by
   exact lcb_exchange (expand_logicVec s Γ (lcb_scoped_inside d)).symm d
 
-private theorem lcb_count_nil (s : Sequent) : countRow s [] = 0 := by
+private theorem lcb_count_nil (s : Sequent) : logicVec s [] = 0 := by
   funext j
   change ((([] : Sequent).count ((table s).get j) : ℤ)) = 0
   simp
 
 private theorem lcb_expand_zero (s : Sequent) : expand s 0 = [] := by
   have h := (expand_logicVec s [] (lcb_in_nil s)).eq_nil
-  change expand s (countRow s []) = [] at h
-  simpa only [lcb_count_nil] using h
+  rwa [lcb_count_nil] at h
 
 -- A consuming move can be read backwards by putting back the entire used list.
 private theorem lcb_take (s l : Sequent) (z : Row (logic s).d)
-    (hl : Inside (table s) l) (hn : 0 ≤ z + (countRow s [] - countRow s l))
+    (hl : Inside (table s) l) (hn : 0 ≤ z + (logicVec s [] - logicVec s l))
     (d : Scoped s (expand s z)) :
-    Scoped s (l ++ expand s (z + (countRow s [] - countRow s l))) := by
-  let w := z + (countRow s [] - countRow s l)
+    Scoped s (l ++ expand s (z + (logicVec s [] - logicVec s l))) := by
+  let w := z + (logicVec s [] - logicVec s l)
   have he : logicVec s (l ++ expand s w) = z := by
     rw [logicVec_append, logicVec_expand s w hn]
-    change countRow s l + (z + (countRow s [] - countRow s l)) = z
+    change logicVec s l + (z + (logicVec s [] - logicVec s l)) = z
     rw [lcb_count_nil]
     funext j
-    change countRow s l j + (z j + (0 - countRow s l j)) = z j
+    change logicVec s l j + (z j + (0 - logicVec s l j)) = z j
     omega
   have hp := expand_logicVec s (l ++ expand s w) (lcb_in_app hl (lcb_in_expand s w))
   rw [he] at hp
@@ -275,8 +275,8 @@ private theorem lcb_take (s l : Sequent) (z : Row (logic s).d)
 
 private theorem lcb_put (s k : Sequent) (z : Row (logic s).d) (hz : 0 ≤ z)
     (d : Scoped s (k ++ expand s z)) :
-    Scoped s (expand s (z + (countRow s k - countRow s []))) := by
-  have he : logicVec s (k ++ expand s z) = z + (countRow s k - countRow s []) := by
+    Scoped s (expand s (z + (logicVec s k - logicVec s []))) := by
+  have he : logicVec s (k ++ expand s z) = z + (logicVec s k - logicVec s []) := by
     rw [logicVec_append, logicVec_expand s z hz, lcb_count_nil, sub_zero]
     exact add_comm _ _
   have h := lcb_canon d
@@ -377,8 +377,8 @@ private def lcb_moveOK (s : Sequent) : LogicOp → Prop
   | .move i l k j =>
       ∀ z : Row (logic s).d, 0 ≤ z →
         slotSpec s z ((logicLayout s).get (logicNumber s i)) →
-        0 ≤ z + (countRow s k - countRow s l) →
-        slotSpec s (z + (countRow s k - countRow s l))
+        0 ≤ z + (logicVec s k - logicVec s l) →
+        slotSpec s (z + (logicVec s k - logicVec s l))
           ((logicLayout s).get (logicNumber s j))
   | _ => True
 
@@ -441,8 +441,8 @@ private theorem lcb_block_moves {B : LogicBlock} {op : LogicOp}
 private theorem lcb_layer (t : LogicLayer s q x) :
     slotSpec s x ((logicLayout s).get q) := by
   cases t with
-  | @leaf q z hm _ =>
-      obtain ⟨l, hb, rfl, rfl⟩ := (logic_leaf_mem s q z).mp hm
+  | leaf hm _ =>
+      obtain ⟨l, hb, rfl, rfl⟩ := (logic_leaf_mem s _ _).mp hm
       change slotSpec s (countRow s l) ((logicLayout s).get (logicNumber s .run))
       rw [lcb_get_run]
       exact lcb_canon (s := s) (Γ := l) (lcb_block hb)
