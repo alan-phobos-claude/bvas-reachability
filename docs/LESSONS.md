@@ -114,6 +114,8 @@ The whole development is submitted to lefttosolve.com as **one flattened file** 
 | `f.mrange` fails for `f : A →+ B` ("no usable parameter"): Mathlib's `mrange` takes a `FunLike` argument | Write `AddMonoidHom.mrange f`. |
 | A `let F : K → WSVAS d \| …` match inside a proof: `(F k).Transition` won't reduce, so `⟨k, (0 : NVec 0)⟩` mismatches | Hoist the family to a top-level `private def`. |
 | `obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hr`: after the subst the *old* `hr` is reintroduced last and shadows the new one | Use fresh names (`r₀ hr₀`). |
+| M5: `HAdd (Row (logic s).d) (Row (List.length (table s)))` fails (the dims are defeq only by unfolding `logic`); also a `simpa` reporting `expand s 0` vs `expand s 0` (two `0`s at the two dims) | In helper statements write `logicVec s l` (typed `Row (logic s).d`), never `countRow s l`, next to a `Row (logic s).d` variable. Put this in M5 briefs. |
+| `sub_zero` unknown in light-import M5 files | `funext j; simp only [Pi.add_apply, Pi.sub_apply, Pi.zero_apply]; omega`. |
 | Earlier (M1–M3) | `simp [eq_comm]` loops; `Primrec.nat_rec` infers its motive; bridge decide instances with `decide_eq_decide.2 Iff.rfl`; Mathlib's `star` clashes with local names. |
 
 ## Paper and plan facts worth remembering
