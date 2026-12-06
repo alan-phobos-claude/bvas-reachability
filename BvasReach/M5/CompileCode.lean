@@ -31,25 +31,50 @@ def readRaw (r : Raw) : Instance :=
 theorem denseRow_length {d} (x : Row d) : (denseRow x).length = d := by
   simp [denseRow]
 
-theorem denseRow_read {d} (x : Row d) : vecOfList d (denseRow x) = x := by sorry
+theorem denseRow_read {d} (x : Row d) : vecOfList d (denseRow x) = x := by
+  have h : denseRow x = List.ofFn x := by
+    rw [denseRow, List.ofFn_eq_map, ← List.map_coe_finRange_eq_range, List.map_map]
+    apply congrArg (fun f : Fin d → ℤ => (List.finRange d).map f)
+    funext i
+    change (if hi : i.val < d then x ⟨i.val, hi⟩ else 0) = x i
+    rw [dif_pos i.isLt]
+  rw [h, vecOfList_ofFn]
 
 theorem raw_lengths (s : Sequent) :
     ∀ l ∈ rawLeaves s ++ rawUnary s ++ rawBinary s ++ [rawTarget s], l.length = rawDim s := by
-  sorry
+  simp only [rawLeaves, rawUnary, rawBinary, rawTarget, rawDim, emitLeaves, emitUnary,
+    emitBinary, List.forall_mem_append, List.forall_mem_map] <;> simp [denseRow_length]
 
 theorem raw_leaves_eq (s : Sequent) :
-    (rawLeaves s).map (vecOfList (rawDim s)) = (reduce s).2.1.1 := by sorry
+    (rawLeaves s).map (vecOfList (rawDim s)) = (reduce s).2.1.1 := by
+  let P := banks (logic s)
+  change (emitLeaves P denseRow).map (vecOfList (controlDim P)) = emitLeaves P id
+  simp only [emitLeaves, List.map_map, Function.comp_def, denseRow_read, id]
 
 theorem raw_unary_eq (s : Sequent) :
-    (rawUnary s).map (vecOfList (rawDim s)) = (reduce s).2.1.unaryRules := by sorry
+    (rawUnary s).map (vecOfList (rawDim s)) = (reduce s).2.1.unaryRules := by
+  let P := banks (logic s)
+  change (emitUnary P denseRow).map (vecOfList (controlDim P)) = emitUnary P id
+  simp only [emitUnary, List.map_append, List.map_map, Function.comp_def, denseRow_read, id]
 
 theorem raw_binary_eq (s : Sequent) :
-    (rawBinary s).map (vecOfList (rawDim s)) = (reduce s).2.1.binaryRules := by sorry
+    (rawBinary s).map (vecOfList (rawDim s)) = (reduce s).2.1.binaryRules := by
+  let P := banks (logic s)
+  change (emitBinary P denseRow).map (vecOfList (controlDim P)) = emitBinary P id
+  simp only [emitBinary, List.map_map, Function.comp_def, denseRow_read, id]
 
 theorem raw_target_eq (s : Sequent) :
-    vecOfList (rawDim s) (rawTarget s) = (reduce s).2.2 := by sorry
+    vecOfList (rawDim s) (rawTarget s) = (reduce s).2.2 := by
+  let P := banks (logic s)
+  exact denseRow_read (packedRow P P.root false P.goal)
 
-theorem raw_correct (s : Sequent) : readRaw (rawReduce s) = reduce s := by sorry
+theorem raw_correct (s : Sequent) : readRaw (rawReduce s) = reduce s := by
+  change (⟨rawDim s,
+    Bvas.mk ((rawLeaves s).map (vecOfList (rawDim s)))
+      ((rawUnary s).map (vecOfList (rawDim s)))
+      ((rawBinary s).map (vecOfList (rawDim s))),
+    vecOfList (rawDim s) (rawTarget s)⟩ : Instance) = reduce s
+  rw [raw_leaves_eq s, raw_unary_eq s, raw_binary_eq s, raw_target_eq s]
 
 /-- M5.6: course-of-values table on codes; the already filled entries are in increasing
 code order. This helper returns codes, so it needs no instance for a dependent row. -/
@@ -76,11 +101,598 @@ theorem primrec_table : Primrec table := by sorry
 theorem primrec_questTable : Primrec questTable := by sorry
 theorem primrec_interfaces : Primrec interfaces := by sorry
 
-theorem primrec_rawDim : Primrec rawDim := by sorry
-theorem primrec_rawLeaves : Primrec rawLeaves := by sorry
-theorem primrec_rawUnary : Primrec rawUnary := by sorry
-theorem primrec_rawBinary : Primrec rawBinary := by sorry
-theorem primrec_rawTarget : Primrec rawTarget := by sorry
+-- A small closure calculus. Its indices are ordinary functions on codes.
+-- In particular, none of its instances encode Program, or a family of Fin's.
+private class cc_P {A B : Type} [Primcodable A] [Primcodable B] (f : A → B) : Prop where
+  pf : Primrec f
+
+private theorem cc_cert {A B : Type} [Primcodable A] [Primcodable B]
+    (f : A → B) [h : cc_P f] : Primrec f := h.pf
+
+section
+variable {A B C : Type} [Primcodable A] [Primcodable B] [Primcodable C]
+
+private instance cc_id : cc_P (fun x : A => x) := ⟨Primrec.id⟩
+private instance cc_const (b : B) : cc_P (fun _ : A => b) := ⟨Primrec.const b⟩
+private instance cc_fst (f : A → B × C) [h : cc_P f] :
+    cc_P (fun x => (f x).1) := ⟨Primrec.fst.comp h.pf⟩
+private instance cc_snd (f : A → B × C) [h : cc_P f] :
+    cc_P (fun x => (f x).2) := ⟨Primrec.snd.comp h.pf⟩
+private instance cc_pair (f : A → B) (g : A → C) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => (f x, g x)) := ⟨h.pf.pair k.pf⟩
+private instance cc_cons (f : A → B) (g : A → List B) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => f x :: g x) := ⟨Primrec.list_cons.comp h.pf k.pf⟩
+
+private instance cc_map (l : A → List B) (f : A → B → C)
+    [h : cc_P l] [k : cc_P (fun z : A × B => f z.1 z.2)] :
+    cc_P (fun x => (l x).map (f x)) := ⟨Primrec.list_map h.pf k.pf.to₂⟩
+private instance cc_flat (l : A → List B) (f : A → B → List C)
+    [h : cc_P l] [k : cc_P (fun z : A × B => f z.1 z.2)] :
+    cc_P (fun x => (l x).flatMap (f x)) := ⟨Primrec.list_flatMap h.pf k.pf.to₂⟩
+
+private instance cc_len (f : A → List B) [h : cc_P f] :
+    cc_P (fun x => (f x).length) := ⟨Primrec.list_length.comp h.pf⟩
+private instance cc_add (f g : A → ℕ) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => f x + g x) := ⟨Primrec.nat_add.comp h.pf k.pf⟩
+private instance cc_mul (f g : A → ℕ) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => f x * g x) := ⟨Primrec.nat_mul.comp h.pf k.pf⟩
+private instance cc_sub (f g : A → ℕ) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => f x - g x) := ⟨Primrec.nat_sub.comp h.pf k.pf⟩
+private instance cc_div (f g : A → ℕ) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => f x / g x) := ⟨Primrec.nat_div.comp h.pf k.pf⟩
+private instance cc_mod (f g : A → ℕ) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => f x % g x) := ⟨Primrec.nat_mod.comp h.pf k.pf⟩
+private instance cc_unpair (f : A → ℕ) [h : cc_P f] :
+    cc_P (fun x => Nat.unpair (f x)) := ⟨Primrec.unpair.comp h.pf⟩
+
+private instance cc_ifeq [DecidableEq B] (f g : A → B) (u v : A → C)
+    [h : cc_P f] [k : cc_P g] [i : cc_P u] [j : cc_P v] :
+    cc_P (fun x => if f x = g x then u x else v x) :=
+  ⟨Primrec.ite (Primrec.eq.comp h.pf k.pf) i.pf j.pf⟩
+private instance cc_iflt (f g : A → ℕ) (u v : A → C)
+    [h : cc_P f] [k : cc_P g] [i : cc_P u] [j : cc_P v] :
+    cc_P (fun x => if f x < g x then u x else v x) :=
+  ⟨Primrec.ite (Primrec.nat_lt.comp h.pf k.pf) i.pf j.pf⟩
+
+-- Fix the BEq used by idxOf at its polymorphic definition, including
+-- when B is later instantiated with a product.
+private def cc_idx {T : Type} [DecidableEq T] (l : List T) (v : T) := l.idxOf v
+private instance cc_pidx [DecidableEq B] (f : A → List B) (g : A → B)
+    [h : cc_P f] [k : cc_P g] : cc_P (fun x => cc_idx (f x) (g x)) :=
+  ⟨Primrec.list_idxOf.comp k.pf h.pf⟩
+
+private instance cc_code (f : A → Formula) [h : cc_P f] :
+    cc_P (fun x => (f x).code) := ⟨(Primrec.of_equiv (e := formulaEquiv)).comp h.pf⟩
+private instance cc_read (f : A → ℕ) [h : cc_P f] :
+    cc_P (fun x => Formula.readCode (f x)) :=
+  ⟨(Primrec.of_equiv_symm (e := formulaEquiv)).comp h.pf⟩
+private instance cc_tab (f : A → Sequent) [h : cc_P f] :
+    cc_P (fun x => table (f x)) := ⟨primrec_table.comp h.pf⟩
+private instance cc_qtab (f : A → Sequent) [h : cc_P f] :
+    cc_P (fun x => questTable (f x)) := ⟨primrec_questTable.comp h.pf⟩
+private instance cc_us (f : A → Sequent) [h : cc_P f] :
+    cc_P (fun x => interfaces (f x)) := ⟨primrec_interfaces.comp h.pf⟩
+end
+
+-- Payload: principal formula, first and second arguments, list argument.
+-- Keeping the principal formula saves a re-encoding in the move emitter.
+private abbrev cc_K := ℕ × Formula × Formula × Formula × Sequent
+
+private def cc_enc : LogicBlock → cc_K
+  | .start l => (0,.one,.one,.one,l)
+  | .repl l c => (1,c,.one,.one,l)
+  | .tensor a b => (2,.tens a b,a,b,[])
+  | .promo a u => (3,.bang a,a,.one,u)
+
+private def cc_view (n : ℕ) : ℕ × ℕ :=
+  if n < 2 then (n,0) else ((n-2)%6+2,(n-2)/6)
+
+private def cc_fb (s : Sequent) (c : Formula) : List cc_K :=
+  let v := cc_view c.code
+  let a := Formula.readCode (Nat.unpair v.2).1
+  let b := Formula.readCode (Nat.unpair v.2).2
+  let u := Formula.readCode v.2
+  if v.1 = 0 then [(0,.one,.one,.one,[c])]
+  else if v.1 = 1 then [(1,c,.one,.one,[])]
+  else if v.1 = 2 then []
+  else if v.1 = 3 then
+    let d := Formula.readCode (2+6*v.2)
+    if cc_idx (table s) d < (table s).length then [(0,.one,.one,.one,[c,d])] else []
+  else if v.1 = 4 then [(2,c,a,b,[])]
+  else if v.1 = 5 then [(1,c,.one,.one,[a,b])]
+  else if v.1 = 6 then (interfaces (questTable s)).map fun l => (3,c,u,.one,l)
+  else [(1,c,.one,.one,[u]), (1,c,.one,.one,[]), (1,c,.one,.one,[c,c])]
+
+private def cc_blocks (s : Sequent) := (table s).flatMap (cc_fb s)
+
+private theorem cc_vtag (n t : ℕ) (ht : t < 6) :
+    cc_view (2+6*n+t) = (t+2,n) := by
+  rw [cc_view, if_neg (by omega)]
+  apply Prod.ext <;> dsimp <;> omega
+
+private theorem cc_vatom (n : ℕ) : cc_view (2+6*n) = (2,n) :=
+  cc_vtag n 0 (by decide)
+
+private theorem cc_readAtom (p : ℕ) : Formula.readCode (2+6*p) = .atom p false :=
+  Formula.read_code (.atom p false)
+
+private theorem cc_fb_spec (s : Sequent) (c : Formula) :
+    cc_fb s c = (formulaBlocks s c).map cc_enc := by
+  cases c with
+  | one => rfl
+  | bot => rfl
+  | atom p b =>
+    cases b
+    · simp [cc_fb, formulaBlocks, Formula.code, cc_vatom]
+    · by_cases h : Formula.atom p false ∈ table s <;>
+        simp [cc_fb, formulaBlocks, Formula.code, cc_vtag, cc_readAtom, cc_idx,
+          List.idxOf_lt_length_iff, h, cc_enc]
+  | tens a b =>
+    simp [cc_fb, formulaBlocks, cc_enc, Formula.code, cc_vtag, Formula.read_code]
+  | parr a b =>
+    simp [cc_fb, formulaBlocks, cc_enc, Formula.code, cc_vtag, Formula.read_code]
+  | bang a =>
+    simp [cc_fb, formulaBlocks, cc_enc, Formula.code, cc_vtag, Formula.read_code,
+      List.map_map, Function.comp_def]
+  | quest a =>
+    simp [cc_fb, formulaBlocks, cc_enc, Formula.code, cc_vtag, Formula.read_code]
+
+private theorem cc_blocks_spec (s : Sequent) :
+    cc_blocks s = (logicBlocks s).map cc_enc := by
+  simp only [cc_blocks, logicBlocks, List.map_flatMap, cc_fb_spec]
+
+set_option synthInstance.maxSize 8192 in
+set_option maxHeartbeats 3200000 in
+private theorem cc_blocks_pr : Primrec cc_blocks := by
+  unfold cc_blocks cc_fb
+  dsimp only [cc_view]
+  exact cc_cert _
+
+private instance cc_pblocks {A : Type} [Primcodable A] (f : A → Sequent) [h : cc_P f] :
+    cc_P (fun x => cc_blocks (f x)) := ⟨cc_blocks_pr.comp h.pf⟩
+
+private def cc_run : cc_K := (0,.one,.one,.one,[])
+private def cc_key (n : ℕ) (b : cc_K) : cc_K := (n,b.2)
+private def cc_slot : LogicSlot → cc_K
+  | .run => cc_run
+  | .saved l c => cc_key 1 (cc_enc (.repl l c))
+  | .lhs a b => cc_key 2 (cc_enc (.tensor a b))
+  | .rhs a b => cc_key 3 (cc_enc (.tensor a b))
+  | .both a b => cc_key 4 (cc_enc (.tensor a b))
+  | .pre a u => cc_key 5 (cc_enc (.promo a u))
+  | .doneP a u => cc_key 6 (cc_enc (.promo a u))
+
+private def cc_slots (b : cc_K) : List cc_K :=
+  if b.1 = 0 then [] else if b.1 = 1 then [cc_key 1 b]
+  else if b.1 = 2 then [cc_key 2 b, cc_key 3 b, cc_key 4 b]
+  else [cc_key 5 b, cc_key 6 b]
+
+private theorem cc_slots_spec (b : LogicBlock) :
+    cc_slots (cc_enc b) = b.slots.map cc_slot := by cases b <;> rfl
+
+private def cc_layout (s : Sequent) := cc_run :: (cc_blocks s).flatMap cc_slots
+
+private theorem cc_layout_spec (s : Sequent) :
+    cc_layout s = (logicLayout s).map cc_slot := by
+  simp only [cc_layout, logicLayout, cc_blocks_spec, List.map_cons, List.flatMap_map,
+    List.map_flatMap, cc_slots_spec, cc_slot]
+
+private theorem cc_layout_pr : Primrec cc_layout := by
+  unfold cc_layout cc_slots
+  dsimp only [cc_key]
+  exact cc_cert _
+
+private def cc_n (s : Sequent) := (logic s).n
+private def cc_d (s : Sequent) := (logic s).d
+private def cc_bn (s : Sequent) := (banks (logic s)).n
+private def cc_bd (s : Sequent) := (banks (logic s)).d
+
+private theorem cc_n_pr : Primrec cc_n := by
+  refine (Primrec.list_length.comp cc_layout_pr).of_eq fun s => ?_
+  change (cc_layout s).length = (logicLayout s).length
+  rw [cc_layout_spec, List.length_map]
+
+section
+variable {A : Type} [Primcodable A]
+private instance cc_pn (f : A → Sequent) [h : cc_P f] :
+    cc_P (fun x => cc_n (f x)) := ⟨cc_n_pr.comp h.pf⟩
+private instance cc_pd (f : A → Sequent) [h : cc_P f] : cc_P (fun x => cc_d (f x)) :=
+  ⟨Primrec.list_length.comp (primrec_table.comp h.pf)⟩
+private instance cc_pbn (f : A → Sequent) [cc_P f] : cc_P (fun x => cc_bn (f x)) := by
+  change cc_P (fun x => (cc_n (f x) + 1) * cc_n (f x))
+  infer_instance
+private instance cc_pbd (f : A → Sequent) [cc_P f] : cc_P (fun x => cc_bd (f x)) := by
+  change cc_P (fun x => (cc_n (f x) + 1) * cc_d (f x))
+  infer_instance
+end
+
+theorem primrec_rawDim : Primrec rawDim := by
+  change Primrec (fun s => cc_bd s + 2 * cc_bn s)
+  exact cc_cert _
+private def cc_unslot (k : cc_K) : LogicSlot :=
+  let c := k.2.1
+  let a := k.2.2.1
+  let b := k.2.2.2.1
+  let l := k.2.2.2.2
+  if k.1 = 0 then .run else if k.1 = 1 then .saved l c
+  else if k.1 = 2 then .lhs a b else if k.1 = 3 then .rhs a b
+  else if k.1 = 4 then .both a b else if k.1 = 5 then .pre a l else .doneP a l
+
+private theorem cc_slot_inj : Function.Injective cc_slot := by
+  have h : Function.LeftInverse cc_unslot cc_slot := by intro v; cases v <;> rfl
+  exact h.injective
+
+private theorem cc_index (l : List LogicSlot) (v : LogicSlot) :
+    cc_idx (l.map cc_slot) (cc_slot v) = l.idxOf v := by
+  unfold cc_idx
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    by_cases h : a = v
+    · subst a
+      simp
+    · have h' : cc_slot a ≠ cc_slot v := fun e => h (cc_slot_inj e)
+      simp [h, h', ih]
+
+private def cc_num (s : Sequent) (k : cc_K) :=
+  let i := cc_idx (cc_layout s) k
+  if i < (cc_layout s).length then i else 0
+
+private theorem cc_num_spec (s : Sequent) (v : LogicSlot) :
+    cc_num s (cc_slot v) = (logicNumber s v).val := by
+  simp only [cc_num, logicNumber, cc_layout_spec, List.length_map, cc_index]
+  split_ifs <;> rfl
+
+private def cc_state (s : Sequent) (i : ℕ) (v : cc_K) := i * cc_n s + cc_num s v
+
+private theorem cc_state_eq (s : Sequent) {h : ℕ} (i : Fin h) (v : LogicSlot) :
+    (blockIndex i (logicNumber s v)).val = cc_state s i.val (cc_slot v) := by
+  rw [cc_state, cc_num_spec]
+  rfl
+
+section
+variable {A : Type} [Primcodable A]
+private instance cc_playout (f : A → Sequent) [h : cc_P f] :
+    cc_P (fun x => cc_layout (f x)) := ⟨cc_layout_pr.comp h.pf⟩
+private instance cc_pstate (s : A → Sequent) (i : A → ℕ) (v : A → cc_K)
+    [cc_P s] [cc_P i] [cc_P v] : cc_P (fun x => cc_state (s x) (i x) (v x)) := by
+  unfold cc_state cc_num
+  infer_instance
+private instance cc_range (f : A → ℕ) [h : cc_P f] :
+    cc_P (fun x => List.range (f x)) := ⟨Primrec.list_range.comp h.pf⟩
+private instance cc_dim (s : A → Sequent) [h : cc_P s] :
+    cc_P (fun x => rawDim (s x)) := ⟨primrec_rawDim.comp h.pf⟩
+end
+
+private theorem cc_count_pr : Primrec₂ (fun (l : Sequent) (a : Formula) => l.count a) := by
+  let step (x : Sequent × Formula) (b : Formula × ℕ) :=
+    b.2 + if b.1 = x.2 then 1 else 0
+  have hs : Primrec fun z : (Sequent × Formula) × (Formula × ℕ) => step z.1 z.2 := by
+    dsimp only [step]
+    exact cc_cert _
+  have H := Primrec.list_foldr (f := @Prod.fst Sequent Formula)
+    (g := fun _ => 0) (h := step) Primrec.fst (Primrec.const 0) hs.to₂
+  refine H.to₂.of_eq ?_
+  intro l a
+  change l.foldr (fun b n => n + if b = a then 1 else 0) 0 = l.count a
+  induction l with
+  | nil => rfl
+  | cons b l ih => by_cases h : b = a <;> simp [List.count_cons, ih, h]
+
+-- Use one signed conversion, at the end of the entry computation.
+private def cc_diff (a b : ℕ) : ℤ := (a : ℤ) - (b : ℤ)
+
+private theorem cc_diff_pr : Primrec₂ cc_diff := by
+  have hp : Primrec Int.ofNat := by
+    apply Primrec.encode_iff.mp
+    exact (Primrec.nat_double).of_eq fun _ => rfl
+  have hm : Primrec Int.negSucc := by
+    apply Primrec.encode_iff.mp
+    exact (Primrec.nat_double_succ).of_eq fun _ => rfl
+  have H : Primrec fun p : ℕ × ℕ =>
+      if p.1 < p.2 then Int.negSucc (p.2 - p.1 - 1) else Int.ofNat (p.1 - p.2) :=
+    Primrec.ite (Primrec.nat_lt.comp Primrec.fst Primrec.snd)
+      (hm.comp (Primrec.nat_sub.comp (Primrec.nat_sub.comp Primrec.snd Primrec.fst)
+        (Primrec.const 1))) (hp.comp (Primrec.nat_sub.comp Primrec.fst Primrec.snd))
+  refine H.to₂.of_eq ?_
+  intro a b
+  dsimp only [cc_diff]
+  split <;> simp only [Int.negSucc_eq, Int.ofNat_eq_natCast] <;> omega
+
+section
+variable {A : Type} [Primcodable A]
+private instance cc_pdiff (f g : A → ℕ) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => cc_diff (f x) (g x)) := ⟨cc_diff_pr.comp h.pf k.pf⟩
+private instance cc_pcount (l : A → Sequent) (a : A → Formula) [h : cc_P l] [k : cc_P a] :
+    cc_P (fun x => (l x).count (a x)) := ⟨cc_count_pr.comp h.pf k.pf⟩
+private instance cc_get (l : A → Sequent) (n : A → ℕ) [h : cc_P l] [k : cc_P n] :
+    cc_P (fun x => (l x).getD (n x) Formula.one) := ⟨(Primrec.list_getD _).comp h.pf k.pf⟩
+end
+
+private def cc_m (s : Sequent) (i : ℕ) (l : Sequent) (j : ℕ) : ℕ :=
+  if j < cc_bd s then
+    if j / cc_d s = i then
+      if j % cc_d s < cc_d s then l.count ((table s).getD (j % cc_d s) .one) else 0
+    else 0
+  else 0
+
+private def cc_t (s : Sequent) (b : Bool) (q j : ℕ) : ℕ :=
+  if j = cc_bd s + (if b then cc_bn s else 0) + q then 1 else 0
+
+private def cc_draw (s : Sequent) (f g : ℕ → ℕ) :=
+  (List.range (rawDim s)).map fun j => cc_diff (f j) (g j)
+
+private def cc_pack (s : Sequent) (i q : ℕ) (l : Sequent) :=
+  cc_draw s (fun j => cc_m s i l j + cc_t s false q j) (fun _ => 0)
+
+private theorem cc_draw_ok {s : Sequent} {f g : ℕ → ℕ} {x : Row (rawDim s)}
+    (h : ∀ j : Fin (rawDim s), cc_diff (f j.val) (g j.val) = x j) :
+    cc_draw s f g = denseRow x := by
+  apply List.map_congr_left
+  intro j hj
+  have hj' : j < rawDim s := List.mem_range.mp hj
+  change cc_diff (f j) (g j) = (if h : j < rawDim s then x ⟨j,h⟩ else 0)
+  rw [dif_pos hj']
+  exact h ⟨j,hj'⟩
+
+private theorem cc_cnt_ok (s l : Sequent) (j : Fin (logic s).d) :
+    (l.count ((table s).getD j.val .one) : ℤ) = countRow s l j := by
+  have h : j.val < (table s).length := j.isLt
+  simp [countRow, List.getD_eq_getElem?_getD, h]
+
+private theorem cc_m_ok (s l : Sequent) (i : Fin ((logic s).n+1)) (j : Fin (rawDim s)) :
+    (cc_m s i.val l j.val : ℤ) =
+      dataPart (banks (logic s)) (bankAt (logic s) i (countRow s l)) j := by
+  simp only [cc_m, cc_bd, cc_d, dataPart, bankAt]
+  split_ifs <;> first | rfl | exact cc_cnt_ok s l ⟨_, by assumption⟩
+
+private theorem cc_t_ok (s : Sequent) (b : Bool) (q : Fin (banks (logic s)).n)
+    (j : Fin (rawDim s)) :
+    (cc_t s b q.val j.val : ℤ) = tokenRow (banks (logic s)) q b j := by
+  simp only [cc_t, cc_bd, cc_bn, tokenRow]
+  cases b <;> split_ifs <;> rfl
+
+private theorem cc_pack_ok (s l : Sequent) (i : Fin ((logic s).n+1))
+    (q : Fin (banks (logic s)).n) :
+    cc_pack s i.val q.val l =
+      denseRow (packedRow (banks (logic s)) q false (bankAt (logic s) i (countRow s l))) := by
+  apply cc_draw_ok
+  intro j
+  simp only [cc_diff, Nat.cast_add, Nat.cast_zero, sub_zero, cc_m_ok, cc_t_ok,
+    packedRow, Pi.add_apply]
+
+section
+variable {A : Type} [Primcodable A]
+private instance cc_pm (s : A → Sequent) (i : A → ℕ) (l : A → Sequent) (j : A → ℕ)
+    [cc_P s] [cc_P i] [cc_P l] [cc_P j] :
+    cc_P (fun x => cc_m (s x) (i x) (l x) (j x)) := by
+  unfold cc_m
+  infer_instance
+private instance cc_pt (s : A → Sequent) (b : Bool) (q j : A → ℕ)
+    [cc_P s] [cc_P q] [cc_P j] : cc_P (fun x => cc_t (s x) b (q x) (j x)) := by
+  cases b <;> unfold cc_t <;> dsimp only <;> infer_instance
+private instance cc_pdraw (s : A → Sequent) (f g : A → ℕ → ℕ) [cc_P s]
+    [cc_P (fun p : A × ℕ => f p.1 p.2)] [cc_P (fun p : A × ℕ => g p.1 p.2)] :
+    cc_P (fun x => cc_draw (s x) (f x) (g x)) := by
+  constructor
+  apply Primrec.list_map (Primrec.list_range.comp (primrec_rawDim.comp (cc_cert s)))
+  exact (cc_diff_pr.comp (cc_cert (fun p : A × ℕ => f p.1 p.2))
+    (cc_cert (fun p : A × ℕ => g p.1 p.2))).to₂
+end
+
+-- Fuse filtering the ops, banking, and mapping the emitter. Both lemmas
+-- compare lists, not membership predicates.
+private theorem cc_link {X Y : Type} (s : Sequent) (f : cc_K → List Y)
+    (g : LogicOp → Option X) (k : X → Y)
+    (h : ∀ b : LogicBlock, f (cc_enc b) = (b.ops.filterMap g).map k) :
+    (cc_blocks s).flatMap f = ((logicOps s).filterMap g).map k := by
+  simp only [cc_blocks_spec, logicOps, List.flatMap_map, List.filterMap_flatMap,
+    List.map_flatMap, h]
+
+private theorem cc_levels {X Y : Type} {n : ℕ} (f : ℕ → List Y)
+    (g : Fin n → List X) (k : X → Y) (h : ∀ i : Fin n, f i.val = (g i).map k) :
+    (List.range n).flatMap f = ((List.finRange n).flatMap g).map k := by
+  rw [← List.map_coe_finRange_eq_range]
+  simp only [List.flatMap_map, List.map_flatMap, h]
+
+private def cc_leafB (s : Sequent) (i : ℕ) (b : cc_K) : List (List ℤ) :=
+  if b.1 = 0 then [cc_pack s i (cc_state s i cc_run) b.2.2.2.2] else []
+
+private def cc_leaves (s : Sequent) :=
+  (List.range (cc_n s + 1)).flatMap fun i => (cc_blocks s).flatMap (cc_leafB s i)
+
+set_option synthInstance.maxSize 2048 in
+private theorem cc_leaves_pr : Primrec cc_leaves := by
+  unfold cc_leaves cc_leafB cc_pack
+  exact cc_cert _
+
+theorem primrec_rawLeaves : Primrec rawLeaves := by
+  refine cc_leaves_pr.of_eq fun s => ?_
+  unfold cc_leaves rawLeaves emitLeaves
+  apply cc_levels
+  intro i
+  rw [List.map_map]
+  apply cc_link
+  intro b
+  cases b <;> simp [cc_leafB, LogicBlock.ops, cc_enc, List.filterMap_cons,
+    Function.comp_def, ← cc_pack_ok, cc_state_eq, cc_slot]
+private def cc_move (s : Sequent) (i p : ℕ) (l k : Sequent) (q : ℕ) :=
+  cc_draw s (fun j => cc_m s i k j + cc_t s true q j)
+    (fun j => cc_m s i l j + cc_t s false p j)
+
+private def cc_check (s : Sequent) (p q : ℕ) :=
+  cc_draw s (cc_t s true q) (cc_t s false p)
+
+private def cc_commit (s : Sequent) (q : ℕ) :=
+  cc_draw s (cc_t s false q) (cc_t s true q)
+
+private theorem cc_md_ok (s k l : Sequent) (i : Fin ((logic s).n+1)) (j : Fin (rawDim s)) :
+    (cc_m s i.val k j.val : ℤ) - (cc_m s i.val l j.val : ℤ) =
+      dataPart (banks (logic s)) (bankAt (logic s) i (countRow s k - countRow s l)) j := by
+  simp only [cc_m, cc_bd, cc_d, dataPart, bankAt, Pi.sub_apply]
+  split_ifs <;> first
+    | exact congrArg₂ (fun x y : ℤ => x-y)
+        (cc_cnt_ok s k ⟨_, by assumption⟩) (cc_cnt_ok s l ⟨_, by assumption⟩)
+    | simp
+
+private theorem cc_move_ok (s l k : Sequent) (i : Fin ((logic s).n+1))
+    (p q : Fin (banks (logic s)).n) :
+    cc_move s i.val p.val l k q.val = denseRow (moveRow (banks (logic s)) p
+      (bankAt (logic s) i (countRow s k - countRow s l)) q) := by
+  apply cc_draw_ok
+  intro j
+  simp only [cc_diff, Nat.cast_add, moveRow, Pi.add_apply, Pi.sub_apply, cc_t_ok, ← cc_md_ok]
+  omega
+
+private theorem cc_check_ok (s : Sequent) (p q : Fin (banks (logic s)).n) :
+    cc_check s p.val q.val = denseRow (moveRow (banks (logic s)) p 0 q) := by
+  apply cc_draw_ok
+  intro j
+  have hz : dataPart (banks (logic s)) 0 j = 0 := by
+    unfold dataPart
+    split <;> rfl
+  simp only [cc_diff, cc_t_ok, moveRow, Pi.sub_apply, Pi.add_apply, hz, zero_add]
+
+private theorem cc_commit_ok (s : Sequent) (q : Fin (banks (logic s)).n) :
+    cc_commit s q.val = denseRow (commitRow (banks (logic s)) q) := by
+  apply cc_draw_ok
+  intro j
+  simp only [cc_diff, cc_t_ok, commitRow, Pi.sub_apply]
+
+-- (input slot, consumed multiset, produced multiset, output slot)
+private def cc_ms (b : cc_K) : List (cc_K × Sequent × Sequent × cc_K) :=
+  let c := b.2.1
+  let a := b.2.2.1
+  let t := b.2.2.2.1
+  let l := b.2.2.2.2
+  if b.1 = 0 then []
+  else if b.1 = 1 then
+    [(cc_run,l,[],cc_key 1 b), (cc_key 1 b,[],[c],cc_run)]
+  else if b.1 = 2 then
+    [(cc_run,[a],[],cc_key 2 b), (cc_run,[t],[],cc_key 3 b),
+     (cc_key 4 b,[],[c],cc_run)]
+  else [(cc_run,a :: l,[],cc_key 5 b), (cc_key 6 b,[],c :: l,cc_run)]
+
+private def cc_moveB (s : Sequent) (i : ℕ) (b : cc_K) :=
+  (cc_ms b).map fun e =>
+    cc_move s i (cc_state s i e.1) e.2.1 e.2.2.1 (cc_state s i e.2.2.2)
+
+private def cc_checkB (s : Sequent) (i : ℕ) (b : cc_K) : List (List ℤ) :=
+  if b.1 = 3 then
+    [cc_check s (cc_state s (i+1) (cc_key 5 b)) (cc_state s i (cc_key 6 b))]
+  else []
+
+private def cc_unary (s : Sequent) :=
+  ((List.range (cc_n s + 1)).flatMap fun i => (cc_blocks s).flatMap (cc_moveB s i)) ++
+  ((List.range (cc_n s)).flatMap fun i => (cc_blocks s).flatMap (cc_checkB s i)) ++
+  (List.range (cc_bn s)).map (cc_commit s)
+
+section
+variable {A B : Type} [Primcodable A] [Primcodable B]
+private instance cc_app (f g : A → List B) [h : cc_P f] [k : cc_P g] :
+    cc_P (fun x => f x ++ g x) := ⟨Primrec.list_append.comp h.pf k.pf⟩
+
+set_option synthInstance.maxSize 2048 in
+private theorem cc_ms_pr : Primrec cc_ms := by
+  unfold cc_ms
+  dsimp only [cc_key]
+  exact cc_cert _
+private instance cc_pms (f : A → cc_K) [h : cc_P f] :
+    cc_P (fun x => cc_ms (f x)) := ⟨cc_ms_pr.comp h.pf⟩
+end
+
+set_option synthInstance.maxSize 8192 in
+set_option maxHeartbeats 3200000 in
+private theorem cc_unary_pr : Primrec cc_unary := by
+  unfold cc_unary cc_moveB cc_checkB cc_commit cc_move cc_check
+  dsimp only [cc_key]
+  exact cc_cert _
+
+private theorem cc_bank_moves (P : Program) :
+    (banks P).sys.moves =
+      ((List.finRange (P.n+1)).flatMap fun i =>
+        P.sys.moves.map fun e => (blockIndex i e.1, bankAt P i e.2.1, blockIndex i e.2.2)) ++
+      ((List.finRange P.n).flatMap fun i =>
+        P.sys.checks.map fun e => (blockIndex i.succ e.1, 0, blockIndex i.castSucc e.2)) := rfl
+
+private theorem cc_finmap {X : Type} {n : ℕ} (f : ℕ → X) (g : Fin n → X)
+    (h : ∀ i, f i.val = g i) : (List.range n).map f = (List.finRange n).map g := by
+  rw [← List.map_coe_finRange_eq_range, List.map_map]
+  exact List.map_congr_left fun i _ => h i
+
+theorem primrec_rawUnary : Primrec rawUnary := by
+  refine cc_unary_pr.of_eq fun s => ?_
+  unfold cc_unary rawUnary emitUnary
+  rw [cc_bank_moves, List.map_append]
+  simp only [List.append_assoc]
+  apply congrArg₂ (· ++ ·)
+  · apply cc_levels
+    intro i
+    rw [List.map_map]
+    apply cc_link
+    intro b
+    cases b <;> simp [cc_moveB, cc_ms, LogicBlock.ops, List.filterMap_cons,
+      Function.comp_def, ← cc_move_ok, cc_state_eq, cc_slot, cc_enc]
+  · apply congrArg₂ (· ++ ·)
+    · apply cc_levels
+      intro i
+      rw [List.map_map]
+      apply cc_link
+      intro b
+      cases b <;> simp [cc_checkB, LogicBlock.ops, List.filterMap_cons, Function.comp_def,
+        ← cc_check_ok, cc_state_eq, cc_slot, cc_enc]
+    · apply cc_finmap
+      exact cc_commit_ok s
+private def cc_join (s : Sequent) (p r q : ℕ) :=
+  cc_draw s (cc_t s true q) (fun j => cc_t s false p j + cc_t s false r j)
+
+private theorem cc_join_ok (s : Sequent) (p r q : Fin (banks (logic s)).n) :
+    cc_join s p.val r.val q.val = denseRow (joinRow (banks (logic s)) p r q) := by
+  apply cc_draw_ok
+  intro j
+  simp only [cc_diff, Nat.cast_add, cc_t_ok, joinRow, Pi.sub_apply]
+  omega
+
+private def cc_joinB (s : Sequent) (i : ℕ) (b : cc_K) : List (List ℤ) :=
+  if b.1 = 2 then
+    [cc_join s (cc_state s i (cc_key 2 b)) (cc_state s i (cc_key 3 b))
+      (cc_state s i (cc_key 4 b))]
+  else []
+
+private def cc_binary (s : Sequent) :=
+  (List.range (cc_n s + 1)).flatMap fun i => (cc_blocks s).flatMap (cc_joinB s i)
+
+set_option synthInstance.maxSize 2048 in
+private theorem cc_binary_pr : Primrec cc_binary := by
+  unfold cc_binary cc_joinB cc_join
+  dsimp only [cc_key]
+  exact cc_cert _
+
+theorem primrec_rawBinary : Primrec rawBinary := by
+  refine cc_binary_pr.of_eq fun s => ?_
+  unfold cc_binary rawBinary emitBinary
+  apply cc_levels
+  intro i
+  rw [List.map_map]
+  apply cc_link
+  intro b
+  cases b <;> simp [cc_joinB, LogicBlock.ops, List.filterMap_cons, Function.comp_def,
+    ← cc_join_ok, cc_state_eq, cc_slot, cc_enc]
+private def cc_target (s : Sequent) :=
+  cc_pack s 0 (cc_state s 0 cc_run) s
+
+private theorem cc_target_pr : Primrec cc_target := by
+  unfold cc_target cc_pack
+  exact cc_cert _
+
+theorem primrec_rawTarget : Primrec rawTarget := by
+  refine cc_target_pr.of_eq fun s => ?_
+  change cc_pack s 0 (cc_state s 0 cc_run) s =
+    denseRow (packedRow (banks (logic s))
+      (blockIndex (0 : Fin ((logic s).n+1)) (logicNumber s .run)) false
+      (bankAt (logic s) 0 (countRow s s)))
+  rw [← cc_pack_ok, cc_state_eq]
+  rfl
 
 theorem primrec_rawReduce : Primrec rawReduce :=
   primrec_rawDim.pair (primrec_rawLeaves.pair (primrec_rawUnary.pair
@@ -91,12 +703,31 @@ def normalizeRaw (r : Raw) : Raw :=
   let norm := fun l => List.ofFn (vecOfList r.1 l)
   (r.1, r.2.1.map norm, r.2.2.1.map norm, r.2.2.2.1.map norm, norm r.2.2.2.2)
 
-theorem primrec_normalizeRaw : Primrec normalizeRaw := by sorry
+theorem primrec_normalizeRaw : Primrec normalizeRaw := by
+  have hd : Primrec (fun r : Raw => r.1) := Primrec.fst
+  have h₁ : Primrec (fun r : Raw => r.2) := Primrec.snd
+  have h₂ : Primrec (fun r : Raw => r.2.2) := Primrec.snd.comp h₁
+  have h₃ : Primrec (fun r : Raw => r.2.2.2) := Primrec.snd.comp h₂
+  have hn : Primrec₂ (fun (r : Raw) (l : List ℤ) => List.ofFn (vecOfList r.1 l)) :=
+    primrec_ofFn_vecOfList.comp₂ (hd.comp₂ Primrec₂.left) Primrec₂.right
+  exact hd.pair ((Primrec.list_map (Primrec.fst.comp h₁) hn).pair
+    ((Primrec.list_map (Primrec.fst.comp h₂) hn).pair
+      ((Primrec.list_map (Primrec.fst.comp h₃) hn).pair
+        (primrec_ofFn_vecOfList.comp hd (Primrec.snd.comp h₃)))))
 
 theorem encode_readRaw (r : Raw) :
-    Encodable.encode (readRaw r) = Encodable.encode (normalizeRaw r) := by sorry
+    Encodable.encode (readRaw r) = Encodable.encode (normalizeRaw r) := by
+  rcases r with ⟨d, a, u, b, t⟩
+  change Encodable.encode
+    ((d, (a.map (vecOfList d)).map List.ofFn, (u.map (vecOfList d)).map List.ofFn,
+      (b.map (vecOfList d)).map List.ofFn, List.ofFn (vecOfList d t)) : Raw) =
+    Encodable.encode (normalizeRaw (d, a, u, b, t))
+  simp only [normalizeRaw, List.map_map, Function.comp_def]
 
-theorem primrec_readRaw : Primrec readRaw := by sorry
+theorem primrec_readRaw : Primrec readRaw := by
+  apply (Primrec.encode_iff (f := readRaw)).mp
+  exact (Primrec.encode_iff.mpr primrec_normalizeRaw).of_eq
+    (fun r => (encode_readRaw r).symm)
 
 theorem computable_reduce : Computable reduce := by
   have h : Primrec (fun s => readRaw (rawReduce s)) := primrec_readRaw.comp primrec_rawReduce
